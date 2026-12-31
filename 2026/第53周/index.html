@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2026年第53周数据看板</title>
+  <style>
+    :root { --ink: #1b2430; --muted: #5d6b78; --line: #e4e0d8; --paper: #f6f3ee; --card: #fffdf9; --teal: #143f4c; --teal-2: #1f6a78; --hot: #c45c26; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--paper); color: var(--ink); }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; padding: 22px 28px 18px; border-bottom: 1px solid var(--line); background: rgba(255,253,249,.92); }
+    header h1 { margin: 0; font-size: 28px; letter-spacing: .04em; }
+    header p { margin: 6px 0 0; color: var(--muted); line-height: 1.6; }
+    nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    nav a, .ghost, .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 999px; text-decoration: none; font: inherit; cursor: pointer; }
+    nav a, .ghost { color: var(--teal); background: #fff; border: 1px solid var(--line); }
+    .primary { color: #fff; background: var(--teal); border: 1px solid var(--teal); }
+    main { max-width: 1120px; margin: 0 auto; padding: 22px 20px 40px; }
+    body.board { min-height: 100vh; }
+    body.board main { max-width: none; min-height: calc(100vh - 92px); padding: 20px 28px 28px; }
+    body.board:fullscreen, body.board:-webkit-full-screen { background: var(--paper); overflow: auto; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; }
+    h2 { margin: 0 0 14px; font-size: 20px; }
+    h3 { margin: 0 0 10px; font-size: 15px; }
+    .kicker { margin: 0 0 6px; color: var(--teal-2); font-size: 13px; letter-spacing: .08em; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpis div, .rank div { background: #f3efe8; border-radius: 16px; padding: 14px 16px; }
+    .kpis b, .rank b { display: block; font-size: 34px; line-height: 1.1; letter-spacing: -.03em; }
+    .kpis span, .rank span { color: var(--muted); font-size: 13px; }
+    .board-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; }
+    .board-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
+    .bars { display: grid; gap: 10px; }
+    .bar-row { display: grid; grid-template-columns: 8.5em 1fr 6.5em; gap: 10px; align-items: center; }
+    .bar { background: #ece7df; border-radius: 999px; height: 10px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--teal); border-radius: 999px; }
+    .rank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .rank span { display: block; margin-top: 6px; line-height: 1.45; }
+    .rank div:first-child { background: #143f4c; color: #fff; }
+    .rank div:first-child span { color: #d5e6ea; }
+    .region-tags { display: grid; gap: 12px; }
+    .region-tags .all-tag { display: grid; }
+    .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
+    button.pick b { font-size: 32px; line-height: 1; }
+    button.pick:hover { border-color: var(--teal-2); }
+    button.pick.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .entry[hidden] { display: none; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
+    th:nth-child(1), td:nth-child(1) { width: 62%; }
+    th:nth-child(2), td:nth-child(2) { width: 16%; }
+    th:nth-child(3), td:nth-child(3) { width: 12%; }
+    th:nth-child(4), td:nth-child(4) { width: 10%; }
+    table.history th:nth-child(1), table.history td:nth-child(1) { width: 24%; }
+    table.history th:nth-child(2), table.history td:nth-child(2) { width: 36%; }
+    table.history th:nth-child(3), table.history td:nth-child(3) { width: 16%; }
+    table.history th:nth-child(4), table.history td:nth-child(4) { width: 24%; }
+    table.history a { color: var(--teal); }
+    a.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; color: inherit; text-decoration: none; }
+    a.card:hover { border-color: var(--teal); }
+    a.card h3 { margin: 0 0 6px; color: var(--teal); }
+    .meta, .orig, .note { color: var(--muted); font-size: 13px; }
+    .label { color: var(--teal); font-size: 13px; font-weight: bold; }
+    section p { margin: 0 0 10px; line-height: 1.75; }
+    a.card p { margin: 0 0 8px; line-height: 1.7; }
+    td .work, .work { margin: 8px 0 0; line-height: 1.75; color: var(--ink); }
+    .go { color: var(--teal-2); font-size: 13px; }
+    .pending { color: #8a5a00; }
+    .pill { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; font-size: 12px; }
+    @media (max-width: 860px) {
+      header { flex-direction: column; align-items: flex-start; padding: 18px 16px; }
+      body.board main, main { padding: 16px; }
+      .kpis, .board-grid, .rank { grid-template-columns: 1fr 1fr; }
+      .bar-row { grid-template-columns: 7em 1fr 5.5em; }
+    }
+    @media (max-width: 560px) {
+      .kpis, .board-grid, .rank { grid-template-columns: 1fr; }
+    }
+    </style>
+</head>
+<body class="board">
+  <header>
+    <div>
+      <h1>国内企业热门需求</h1>
+      <p>2026年第53周　2026-12-28 至 2027-01-03　本周进行中　扫描 2026-12-31 21:09:39</p>
+    </div>
+    <nav>
+      <a href="../../index.html">全部周次</a>
+      
+    </nav>
+  </header>
+  <main>
+    <p class="kicker">本周进行中</p>
+    <div class="board-actions">
+      <a class="primary" href="详情.html">看详情</a>
+      <button type="button" class="ghost" data-fullscreen>全屏看板</button>
+    </div>
+    
+    <div class="kpis">
+      <div><b>1456</b><span>本周已采集</span></div>
+      <div><b>791</b><span>工程建设</span></div>
+      <div><b>665</b><span>政府采购</span></div>
+      <div><b>-</b><span>上周</span></div>
+    </div>
+    <p>上周还没有完整存档，本周先记已经采到的总量和方向，不编造涨跌。</p>
+    <div class="board-grid">
+      <section>
+        <h2>当前采集到的需求方向</h2>
+        <div class="bars"><div class="bar-row"><span>市政与交通</span><div class="bar"><i style="width:100%"></i></div><span>303　20.8%</span></div><div class="bar-row"><span>其他</span><div class="bar"><i style="width:72%"></i></div><span>217　14.9%</span></div><div class="bar-row"><span>信息化与软件</span><div class="bar"><i style="width:60%"></i></div><span>183　12.6%</span></div><div class="bar-row"><span>设备与货物</span><div class="bar"><i style="width:50%"></i></div><span>150　10.3%</span></div><div class="bar-row"><span>医疗与康养</span><div class="bar"><i style="width:46%"></i></div><span>140　9.6%</span></div><div class="bar-row"><span>教育与培训</span><div class="bar"><i style="width:43%"></i></div><span>129　8.9%</span></div><div class="bar-row"><span>房建与园区</span><div class="bar"><i style="width:35%"></i></div><span>107　7.3%</span></div><div class="bar-row"><span>水利与环保</span><div class="bar"><i style="width:27%"></i></div><span>81　5.6%</span></div><div class="bar-row"><span>勘察设计与咨询</span><div class="bar"><i style="width:26%"></i></div><span>78　5.4%</span></div><div class="bar-row"><span>物业后勤与服务</span><div class="bar"><i style="width:12%"></i></div><span>35　2.4%</span></div><div class="bar-row"><span>能源与电力</span><div class="bar"><i style="width:11%"></i></div><span>33　2.3%</span></div></div>
+      </section>
+      <section>
+        <h2>热门方向</h2>
+        <div class="rank"><div><b>303</b><span>第1　市政与交通</span><span>20.8%</span></div><div><b>217</b><span>第2　其他</span><span>14.9%</span></div><div><b>183</b><span>第3　信息化与软件</span><span>12.6%</span></div></div>
+        <h2>是否继续上一周的需求热度</h2>
+        <p>上周还没有完整存档，这里只看已经采到的方向，不判断上周热度是否继续。</p>
+      </section>
+    </div>
+    <section>
+      <h2>方向热度对照</h2>
+      <p class="note">上周没有完整存档，暂不对比各方向热度。</p>
+    </section>
+    
+    <p class="note">本周总结将在周日 2027-01-03 发布。现在先看已经采到的方向。</p>
+    </main>
+  <script>
+    (function () {
+      var full = document.querySelector("[data-fullscreen]");
+      if (full) {
+        full.addEventListener("click", function () {
+          var node = document.documentElement;
+          if (!document.fullscreenElement) {
+            if (node.requestFullscreen) node.requestFullscreen();
+          } else if (document.exitFullscreen) {
+            document.exitFullscreen();
+          }
+        });
+      }
+      var root = document.querySelector("[data-filters]");
+      if (!root) return;
+      var selected = "all";
+      function match(el) {
+        if (selected === "all") return true;
+        return el.dataset.region === selected;
+      }
+      function paint() {
+        root.querySelectorAll("button.pick").forEach(function (node) {
+          node.classList.toggle("on", node.dataset.value === selected);
+        });
+      }
+      function apply() {
+        document.querySelectorAll(".entry").forEach(function (el) {
+          el.hidden = !match(el);
+        });
+        document.querySelectorAll("[data-list]").forEach(function (box) {
+          var shown = box.querySelector(".entry:not([hidden])");
+          var note = box.querySelector(".empty-filter");
+          if (!shown && box.querySelector(".entry")) {
+            if (!note) {
+              note = document.createElement("p");
+              note.className = "note empty-filter";
+              note.textContent = "这个条件下没有条目。";
+              box.appendChild(note);
+            }
+            note.hidden = false;
+          } else if (note) {
+            note.hidden = true;
+          }
+        });
+        paint();
+      }
+      root.addEventListener("click", function (event) {
+        var button = event.target.closest("button.pick");
+        if (!button) return;
+        selected = button.dataset.value || "all";
+        apply();
+      });
+      apply();
+    })();
+  </script>
+</body>
+</html>
