@@ -14,12 +14,12 @@ SRC = ROOT / "data" / "notices.json"
 MAX_AGE_DAYS = 14
 WEEKDAYS = "一二三四五六日"
 CATEGORIES = (
-    ("信息化与软件", ("信息化", "软件", "信息系统", "数字化", "智慧城市", "信创", "大数据", "网络安全", "APP", "小程序", "运维服务")),
+    ("信息化与软件", ("信息化", "软件", "信息系统", "数字化", "智慧城市", "信创", "大数据", "网络安全", "小程序", "运维服务")),
     ("医疗与康养", ("医院", "医疗", "卫生院", "药品", "耗材", "康养", "疾控", "诊所", "中医", "护理")),
     ("教育与培训", ("学校", "教育", "教学", "大学", "学院", "幼儿园", "培训", "教材")),
     ("市政与交通", ("道路", "公路", "桥梁", "隧道", "轨道", "交通", "市政", "管网", "排水", "供水", "燃气")),
-    ("房建与园区", ("住宅", "小区", "厂房", "园区", "装修", "修缮", "建筑工程", "施工总承包", "EPC")),
-    ("水利与环保", ("水利", "河道", "堤防", "水库", "环保", "污水", "垃圾", "生态", "大气", "土壤")),
+    ("房建与园区", ("住宅", "小区", "厂房", "园区", "装修", "修缮", "建筑工程", "施工总承包", "EPC", "公租房", "保障房", "安置房", "办公楼", "综合楼")),
+    ("水利与环保", ("水利", "河道", "堤防", "水库", "环保", "污水", "垃圾", "生态", "大气", "土壤", "农田", "耕地", "灌溉")),
     ("能源与电力", ("电力", "电网", "光伏", "风电", "能源", "充电", "变电", "锅炉", "供热")),
     ("设备与货物", ("设备采购", "货物", "采购及安装", "仪器", "车辆", "家具", "物资")),
     ("物业后勤与服务", ("物业", "保洁", "食堂", "安保", "后勤", "运营服务", "劳务", "配送")),
@@ -49,13 +49,42 @@ def week_dir(year: int, week: int) -> Path:
     return BOARD / str(year) / f"第{week:02d}周"
 
 
-def classify(item: dict) -> str:
-    text = " ".join(
-        str(item.get(key) or "")
-        for key in ("title", "detail", "summary", "business", "info_type")
-    )
+CLASSIFY_NOISE = (
+    "成交通知书",
+    "中标通知书",
+    "市政务",
+    "房屋建筑和市政基础设施",
+    "市政公用工程施工总承包",
+    "市政基础设施工程施工",
+    "工程设计市政行业",
+    "市政行业",
+    "市政公用工程专业",
+)
+
+
+def _match_category(text: str) -> str:
     for name, words in CATEGORIES:
         if any(word in text for word in words):
+            return name
+    return ""
+
+
+def classify(item: dict) -> str:
+    title = str(item.get("title") or "")
+    hit = _match_category(title)
+    if hit:
+        return hit
+    text = " ".join(
+        str(item.get(key) or "")
+        for key in ("summary", "detail", "business", "info_type")
+    )
+    for noise in CLASSIFY_NOISE:
+        text = text.replace(noise, " ")
+    body_skip = {"施工总承包", "EPC", "建筑工程"}
+    for name, words in CATEGORIES:
+        if name == "勘察设计与咨询":
+            continue
+        if any(word in text for word in words if word not in body_skip):
             return name
     return "其他"
 
