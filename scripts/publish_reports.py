@@ -12,6 +12,47 @@ ROOT = Path(__file__).resolve().parents[1]
 BOARD = ROOT
 SRC = ROOT / "data" / "notices.json"
 MAX_AGE_DAYS = 14
+NAV_HREF = "https://czymark.github.io/demand-nav/"
+MAP_NAMES = {
+    "北京": "北京市",
+    "上海": "上海市",
+    "天津": "天津市",
+    "重庆": "重庆市",
+    "北京市": "北京市",
+    "天津市": "天津市",
+    "河北省": "河北省",
+    "山西省": "山西省",
+    "内蒙古自治区": "内蒙古自治区",
+    "辽宁省": "辽宁省",
+    "吉林省": "吉林省",
+    "黑龙江省": "黑龙江省",
+    "上海市": "上海市",
+    "江苏省": "江苏省",
+    "浙江省": "浙江省",
+    "安徽省": "安徽省",
+    "福建省": "福建省",
+    "江西省": "江西省",
+    "山东省": "山东省",
+    "河南省": "河南省",
+    "湖北省": "湖北省",
+    "湖南省": "湖南省",
+    "广东省": "广东省",
+    "广西壮族自治区": "广西壮族自治区",
+    "海南省": "海南省",
+    "重庆市": "重庆市",
+    "四川省": "四川省",
+    "贵州省": "贵州省",
+    "云南省": "云南省",
+    "西藏自治区": "西藏自治区",
+    "陕西省": "陕西省",
+    "甘肃省": "甘肃省",
+    "青海省": "青海省",
+    "宁夏回族自治区": "宁夏回族自治区",
+    "新疆维吾尔自治区": "新疆维吾尔自治区",
+    "台湾省": "台湾省",
+    "香港特别行政区": "香港特别行政区",
+    "澳门特别行政区": "澳门特别行政区",
+}
 WEEKDAYS = "一二三四五六日"
 CATEGORIES = (
     ("信息化与软件", ("信息化", "软件", "信息系统", "数字化", "智慧城市", "信创", "大数据", "网络安全", "小程序", "运维服务")),
@@ -146,6 +187,9 @@ def css() -> str:
     .region-tags { display: grid; gap: 12px; }
     .region-tags .all-tag { display: grid; }
     .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    .china-map-block { display: grid; gap: 12px; }
+    .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
+    .map-status { margin: 0; color: var(--muted); }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -181,12 +225,32 @@ def css() -> str:
     }
     @media (max-width: 560px) {
       .kpis, .board-grid, .rank { grid-template-columns: 1fr; }
+      .china-map { height: 380px; }
     }
     """
 
 
-def page(title: str, subtitle: str, body: str, home_href: str, layout: str = "page", extra_nav: str = "") -> str:
+def asset_prefix(home_href: str) -> str:
+    return "../../assets/" if home_href.startswith("../") else "assets/"
+
+
+def page(
+    title: str,
+    subtitle: str,
+    body: str,
+    home_href: str,
+    layout: str = "page",
+    extra_nav: str = "",
+    with_map: bool = False,
+) -> str:
     board = " board" if layout == "board" else ""
+    prefix = asset_prefix(home_href)
+    map_scripts = ""
+    if with_map:
+        map_scripts = (
+            f'<script src="{html.escape(prefix)}echarts.min.js"></script>\n'
+            f'  <script src="{html.escape(prefix)}china-map.js"></script>'
+        )
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -202,6 +266,7 @@ def page(title: str, subtitle: str, body: str, home_href: str, layout: str = "pa
       {f"<p>{subtitle}</p>" if subtitle else ""}
     </div>
     <nav>
+      <a href="{NAV_HREF}">导航</a>
       <a href="{html.escape(home_href)}">全部周次</a>
       {extra_nav}
     </nav>
@@ -231,6 +296,7 @@ def page(title: str, subtitle: str, body: str, home_href: str, layout: str = "pa
         root.querySelectorAll("button.pick").forEach(function (node) {{
           node.classList.toggle("on", node.dataset.value === selected);
         }});
+        if (window.paintChinaMap) window.paintChinaMap(selected);
       }}
       function apply() {{
         document.querySelectorAll(".entry").forEach(function (el) {{
@@ -253,15 +319,21 @@ def page(title: str, subtitle: str, body: str, home_href: str, layout: str = "pa
         }});
         paint();
       }}
+      window.selectDemandRegion = function (value) {{
+        selected = value || "all";
+        apply();
+      }};
       root.addEventListener("click", function (event) {{
         var button = event.target.closest("button.pick");
         if (!button) return;
+        if (root.hasAttribute("data-china-map")) return;
         selected = button.dataset.value || "all";
         apply();
       }});
       apply();
     }})();
   </script>
+  {map_scripts}
 </body>
 </html>
 """
@@ -339,13 +411,31 @@ def region_tags(items: list[dict]) -> list[tuple[str, int]]:
     return [(name, count) for name, count in counts.most_common() if name]
 
 
-def stats_block(items: list[dict]) -> str:
-    tags = region_tags(items)
-    buttons = "".join(pick_button(name, count, name) for name, count in tags)
+def map_region_name(region: str) -> str:
+    return MAP_NAMES.get(region or "", "")
+
+
+def stats_block(
+    items: list[dict],
+    geo_href: str,
+    mode: str = "filter",
+    detail_href: str = "",
+) -> str:
+    counts = Counter(item.get("region") or "未写地区" for item in items)
+    extras = [(name, count) for name, count in counts.most_common() if name and not map_region_name(name)]
+    extra_html = ""
+    if extras:
+        buttons = "".join(pick_button(name, count, name) for name, count in extras)
+        extra_html = f'<div class="sub-tags">{buttons}</div>'
+    payload = json.dumps(dict(counts), ensure_ascii=False)
+    detail_attr = f' data-detail-href="{html.escape(detail_href, quote=True)}"' if detail_href else ""
     return f"""
-    <div class="region-tags" data-filters>
+    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="{html.escape(mode, quote=True)}" data-geo="{html.escape(geo_href, quote=True)}"{detail_attr}>
       <div class="all-tag">{pick_button("all", len(items), "全部", True)}</div>
-      <div class="sub-tags">{buttons}</div>
+      <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
+      <p class="map-status" data-map-status>当前：全部 {len(items)}</p>
+      {extra_html}
+      <script type="application/json" id="region-counts">{payload}</script>
     </div>
     """
 
@@ -410,7 +500,7 @@ def write_daily(day: date, items: list[dict], scanned_at: str) -> Path:
       <p class="kicker">{year}年第{week}周 · {day.month}月{day.day}日</p>
       <h2>今日总结</h2>
       <p>{html.escape(daily_summary(day_items, prev_items))}</p>
-      {stats_block(day_items)}
+      {stats_block(day_items, "../../assets/china.json")}
     </section>
     <section data-list>
       <h2>今日值得看的需求</h2>
@@ -423,7 +513,7 @@ def write_daily(day: date, items: list[dict], scanned_at: str) -> Path:
     """
     path = folder / f"{day.isoformat()}.html"
     path.write_text(
-        page(title, subtitle, body, "../../index.html", extra_nav='<a href="index.html">本周看板</a>'),
+        page(title, subtitle, body, "../../index.html", extra_nav='<a href="index.html">本周看板</a>', with_map=True),
         encoding="utf-8",
     )
     (BOARD / "data" / "daily").mkdir(parents=True, exist_ok=True)
@@ -617,7 +707,7 @@ def week_board_html(year: int, week: int, items: list[dict], today: date, scanne
     if not finished:
         status_note = f"本周总结将在周日 {end.isoformat()} 发布。现在先看已经采到的方向。"
     else:
-        status_note = "这是本周数据看板。点看详情，再用全部和地区标签查看条目。"
+        status_note = "这是本周数据看板。点看详情，再点地图上的地区查看对应条目。"
     subtitle = f"{year}年第{week}周　{start.isoformat()} 至 {end.isoformat()}　{status}　扫描 {html.escape(scanned_at)}"
     body = f"""
     <p class="kicker">{status}</p>
@@ -626,9 +716,13 @@ def week_board_html(year: int, week: int, items: list[dict], today: date, scanne
       <button type="button" class="ghost" data-fullscreen>全屏看板</button>
     </div>
     {dashboard_block(week_items, items, start, today, finished)}
+    <section>
+      <h2>各地区需求个数</h2>
+      {stats_block(week_items, "../../assets/china.json", mode="link", detail_href="详情.html")}
+    </section>
     <p class="note">{html.escape(status_note)}</p>
     """
-    return page(f"{year}年第{week}周数据看板", subtitle, body, "../../index.html", layout="board")
+    return page(f"{year}年第{week}周数据看板", subtitle, body, "../../index.html", layout="board", with_map=True)
 
 
 def write_week_index(year: int, week: int, items: list[dict], today: date, scanned_at: str) -> Path:
@@ -644,11 +738,11 @@ def write_week_detail(year: int, week: int, items: list[dict], today: date) -> P
     folder.mkdir(parents=True, exist_ok=True)
     start, end = week_range(year, week)
     week_items = [item for item in items if start <= item["published_date"] <= min(end, today)]
-    subtitle = f"{year}年第{week}周详情　{start.isoformat()} 至 {end.isoformat()}　先点全部，再点下面的地区。一次只选一个，下面只显示对应条目，每条直接写出采购或工作内容。"
+    subtitle = f"{year}年第{week}周详情　{start.isoformat()} 至 {end.isoformat()}　点地图上的地区，下面只显示该地区条目。每条直接写出采购或工作内容。"
     body = f"""
     <section>
       <p class="kicker">{year}年第{week}周</p>
-      {stats_block(week_items)}
+      {stats_block(week_items, "../../assets/china.json")}
     </section>
     <section data-list>
       <h2>本周条目</h2>
@@ -657,7 +751,14 @@ def write_week_detail(year: int, week: int, items: list[dict], today: date) -> P
     """
     path = folder / "详情.html"
     path.write_text(
-        page(f"{year}年第{week}周需求详情", subtitle, body, "../../index.html", extra_nav='<a href="index.html">本周看板</a>'),
+        page(
+            f"{year}年第{week}周需求详情",
+            subtitle,
+            body,
+            "../../index.html",
+            extra_nav='<a href="index.html">本周看板</a>',
+            with_map=True,
+        ),
         encoding="utf-8",
     )
     return path
@@ -685,8 +786,11 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
         weeks.append((year_i, week_i))
     weeks = sorted(set(weeks), reverse=True)
     year, week = iso_week(today)
+    start, end = week_range(year, week)
+    week_items = [item for item in items if start <= item["published_date"] <= min(end, today)]
     latest_daily = week_dir(year, week) / f"{today.isoformat()}.html"
     latest_link = f"{year}/第{week:02d}周/{today.isoformat()}.html"
+    detail_link = f"{year}/第{week:02d}周/详情.html"
     rows = []
     for year_i, week_i in weeks:
         start, end = week_range(year_i, week_i)
@@ -718,6 +822,10 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
       </div>
     </section>
     <section>
+      <h2>各地区需求个数</h2>
+      {stats_block(week_items, "assets/china.json", mode="link", detail_href=detail_link)}
+    </section>
+    <section>
       <h2>历史看板</h2>
       <table class="history">
         <tr><th>年周</th><th>日期</th><th>需求条数</th><th>状态</th></tr>
@@ -726,7 +834,7 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
     </section>
     """
     path = BOARD / "index.html"
-    path.write_text(page(title, subtitle, body, "index.html"), encoding="utf-8")
+    path.write_text(page(title, subtitle, body, "index.html", with_map=True), encoding="utf-8")
     return path
 
 

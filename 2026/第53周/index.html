@@ -40,6 +40,9 @@
     .region-tags { display: grid; gap: 12px; }
     .region-tags .all-tag { display: grid; }
     .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    .china-map-block { display: grid; gap: 12px; }
+    .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
+    .map-status { margin: 0; color: var(--muted); }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -75,6 +78,7 @@
     }
     @media (max-width: 560px) {
       .kpis, .board-grid, .rank { grid-template-columns: 1fr; }
+      .china-map { height: 380px; }
     }
     </style>
 </head>
@@ -85,6 +89,7 @@
       <p>2026年第53周　2026-12-28 至 2027-01-03　本周进行中　扫描 2026-12-31 22:02:22</p>
     </div>
     <nav>
+      <a href="https://czymark.github.io/demand-nav/">导航</a>
       <a href="../../index.html">全部周次</a>
       
     </nav>
@@ -120,6 +125,18 @@
       <p class="note">上周没有完整存档，暂不对比各方向热度。</p>
     </section>
     
+    <section>
+      <h2>各地区需求个数</h2>
+      
+    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="link" data-geo="../../assets/china.json" data-detail-href="详情.html">
+      <div class="all-tag"><button type="button" class="pick on" data-value="all"><b>2915</b><span>全部</span></button></div>
+      <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
+      <p class="map-status" data-map-status>当前：全部 2915</p>
+      <div class="sub-tags"><button type="button" class="pick" data-value="央企招投标"><b>719</b><span>央企招投标</span></button><button type="button" class="pick" data-value="新疆建设兵团"><b>19</b><span>新疆建设兵团</span></button></div>
+      <script type="application/json" id="region-counts">{"新疆建设兵团": 19, "新疆维吾尔自治区": 180, "青海省": 63, "甘肃省": 56, "西藏自治区": 45, "云南省": 99, "贵州省": 167, "四川省": 473, "重庆市": 103, "广西壮族自治区": 104, "广东省": 277, "湖南省": 2, "湖北省": 7, "河南省": 51, "山东省": 26, "江西省": 212, "福建省": 44, "安徽省": 14, "浙江省": 21, "江苏省": 18, "上海市": 43, "黑龙江省": 18, "吉林省": 8, "辽宁省": 18, "内蒙古自治区": 7, "山西省": 12, "河北省": 37, "天津市": 10, "北京": 34, "央企招投标": 719, "陕西省": 27, "海南省": 1}</script>
+    </div>
+    
+    </section>
     <p class="note">本周总结将在周日 2027-01-03 发布。现在先看已经采到的方向。</p>
     </main>
   <script>
@@ -146,6 +163,7 @@
         root.querySelectorAll("button.pick").forEach(function (node) {
           node.classList.toggle("on", node.dataset.value === selected);
         });
+        if (window.paintChinaMap) window.paintChinaMap(selected);
       }
       function apply() {
         document.querySelectorAll(".entry").forEach(function (el) {
@@ -168,14 +186,21 @@
         });
         paint();
       }
+      window.selectDemandRegion = function (value) {
+        selected = value || "all";
+        apply();
+      };
       root.addEventListener("click", function (event) {
         var button = event.target.closest("button.pick");
         if (!button) return;
+        if (root.hasAttribute("data-china-map")) return;
         selected = button.dataset.value || "all";
         apply();
       });
       apply();
     })();
   </script>
+  <script src="../../assets/echarts.min.js"></script>
+  <script src="../../assets/china-map.js"></script>
 </body>
 </html>

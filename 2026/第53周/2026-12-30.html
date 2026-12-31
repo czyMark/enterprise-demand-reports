@@ -40,6 +40,9 @@
     .region-tags { display: grid; gap: 12px; }
     .region-tags .all-tag { display: grid; }
     .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    .china-map-block { display: grid; gap: 12px; }
+    .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
+    .map-status { margin: 0; color: var(--muted); }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -75,6 +78,7 @@
     }
     @media (max-width: 560px) {
       .kpis, .board-grid, .rank { grid-template-columns: 1fr; }
+      .china-map { height: 380px; }
     }
     </style>
 </head>
@@ -85,6 +89,7 @@
       <p>星期三　本周 2026-12-28 至 2027-01-03　扫描时间 2026-12-31 22:02:22　只统计当天发布、并且能看到正文的公开需求。</p>
     </div>
     <nav>
+      <a href="https://czymark.github.io/demand-nav/">导航</a>
       <a href="../../index.html">全部周次</a>
       <a href="index.html">本周看板</a>
     </nav>
@@ -95,9 +100,12 @@
       <h2>今日总结</h2>
       <p>今天收到 1244 条公开需求。方向上比较集中的是：医疗与康养 258 条、市政与交通 198 条、其他 159 条。地区上比较多的是：四川省、广东省、新疆维吾尔自治区。上一天还没有可对比的存档，这里只记今天已经看到的方向。把每天的方向连着看，可以看出需求可能往哪些方向走。</p>
       
-    <div class="region-tags" data-filters>
+    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="filter" data-geo="../../assets/china.json">
       <div class="all-tag"><button type="button" class="pick on" data-value="all"><b>1244</b><span>全部</span></button></div>
-      <div class="sub-tags"><button type="button" class="pick" data-value="四川省"><b>349</b><span>四川省</span></button><button type="button" class="pick" data-value="广东省"><b>176</b><span>广东省</span></button><button type="button" class="pick" data-value="新疆维吾尔自治区"><b>168</b><span>新疆维吾尔自治区</span></button><button type="button" class="pick" data-value="贵州省"><b>128</b><span>贵州省</span></button><button type="button" class="pick" data-value="广西壮族自治区"><b>88</b><span>广西壮族自治区</span></button><button type="button" class="pick" data-value="云南省"><b>84</b><span>云南省</span></button><button type="button" class="pick" data-value="重庆市"><b>70</b><span>重庆市</span></button><button type="button" class="pick" data-value="青海省"><b>56</b><span>青海省</span></button><button type="button" class="pick" data-value="甘肃省"><b>44</b><span>甘肃省</span></button><button type="button" class="pick" data-value="西藏自治区"><b>39</b><span>西藏自治区</span></button><button type="button" class="pick" data-value="陕西省"><b>27</b><span>陕西省</span></button><button type="button" class="pick" data-value="新疆建设兵团"><b>14</b><span>新疆建设兵团</span></button><button type="button" class="pick" data-value="海南省"><b>1</b><span>海南省</span></button></div>
+      <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
+      <p class="map-status" data-map-status>当前：全部 1244</p>
+      <div class="sub-tags"><button type="button" class="pick" data-value="新疆建设兵团"><b>14</b><span>新疆建设兵团</span></button></div>
+      <script type="application/json" id="region-counts">{"新疆建设兵团": 14, "新疆维吾尔自治区": 168, "青海省": 56, "甘肃省": 44, "陕西省": 27, "西藏自治区": 39, "云南省": 84, "贵州省": 128, "四川省": 349, "重庆市": 70, "海南省": 1, "广西壮族自治区": 88, "广东省": 176}</script>
     </div>
     
     </section>
@@ -230,6 +238,7 @@
         root.querySelectorAll("button.pick").forEach(function (node) {
           node.classList.toggle("on", node.dataset.value === selected);
         });
+        if (window.paintChinaMap) window.paintChinaMap(selected);
       }
       function apply() {
         document.querySelectorAll(".entry").forEach(function (el) {
@@ -252,14 +261,21 @@
         });
         paint();
       }
+      window.selectDemandRegion = function (value) {
+        selected = value || "all";
+        apply();
+      };
       root.addEventListener("click", function (event) {
         var button = event.target.closest("button.pick");
         if (!button) return;
+        if (root.hasAttribute("data-china-map")) return;
         selected = button.dataset.value || "all";
         apply();
       });
       apply();
     })();
   </script>
+  <script src="../../assets/echarts.min.js"></script>
+  <script src="../../assets/china-map.js"></script>
 </body>
 </html>
