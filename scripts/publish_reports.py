@@ -199,7 +199,7 @@ def page(title: str, subtitle: str, body: str, home_href: str, layout: str = "pa
   <header>
     <div>
       <h1>国内企业热门需求</h1>
-      <p>{subtitle}</p>
+      {f"<p>{subtitle}</p>" if subtitle else ""}
     </div>
     <nav>
       <a href="{html.escape(home_href)}">全部周次</a>
@@ -702,10 +702,7 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
             "</tr>"
         )
     title = "国内企业热门需求"
-    subtitle = (
-        f"按一年第几周统计。点某一周先看数据看板，再看详情。"
-        f"最近扫描 {html.escape(scanned_at)}。"
-    )
+    subtitle = ""
     latest = (
         f'<a class="primary" href="{latest_link}">今日日报 {today.isoformat()}</a>'
         if latest_daily.exists()
