@@ -14,10 +14,16 @@ import requests
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[1]
+sys_path_ready = str(ROOT / "scripts")
+if sys_path_ready not in __import__("sys").path:
+    __import__("sys").path.insert(0, sys_path_ready)
+from scan_window import scan_days
+
 CACHE = ROOT / "cache"
 LIST_DIR = CACHE / "lists"
 DETAIL_DIR = CACHE / "details"
 OUT = ROOT / "data" / "notices.json"
+PROGRESS = CACHE / "national_progress.json"
 MAX_AGE_DAYS = 14
 LIST_GAP = 2.3
 DETAIL_GAP = 1.4
@@ -185,7 +191,7 @@ class Client:
 
 
 def cutoff_date() -> date:
-    return datetime.now().date() - timedelta(days=MAX_AGE_DAYS - 1)
+    return datetime.now().date() - timedelta(days=scan_days() - 1)
 
 
 def parse_day(value: str):
@@ -537,6 +543,39 @@ def enrich(client: Client, rows: list[dict], max_details: int = 0) -> list[dict]
     return items
 
 
+def merge_notices(new_items: list[dict], scanned_at: str, today: date) -> int:
+    old_items = []
+    scanned = scanned_at
+    if OUT.exists():
+        old = json.loads(OUT.read_text(encoding="utf-8"))
+        old_items = list(old.get("items") or [])
+        scanned = old.get("scanned_at") or scanned_at
+    by_url = {}
+    for item in old_items + new_items:
+        url = item.get("url") or ""
+        if url:
+            by_url[url] = item
+    cutoff = today - timedelta(days=13)
+    kept = []
+    for item in by_url.values():
+        published = parse_day(item.get("published_at") or "")
+        if published is None or published < cutoff:
+            continue
+        kept.append(item)
+    kept.sort(key=lambda item: (item.get("published_at") or "", item.get("url") or ""), reverse=True)
+    payload = {
+        "scanned_at": scanned_at,
+        "window_note": "按日补采，库内保留近 14 天。",
+        "list_count": len(kept),
+        "total": len(kept),
+        "items": kept,
+    }
+    if scanned and scanned != scanned_at:
+        payload["previous_scanned_at"] = scanned
+    OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return len(kept)
+
+
 def save_progress(rows: list[dict], items: list[dict]) -> None:
     payload = {
         "scanned_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -546,8 +585,8 @@ def save_progress(rows: list[dict], items: list[dict]) -> None:
         "list_rows": rows,
         "items": items,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    PROGRESS.parent.mkdir(parents=True, exist_ok=True)
+    PROGRESS.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def main() -> None:
@@ -555,7 +594,10 @@ def main() -> None:
     parser.add_argument("--lists-only", action="store_true")
     parser.add_argument("--details-only", action="store_true")
     parser.add_argument("--max-details", type=int, default=0)
+    parser.add_argument("--days", type=int, default=0)
     args = parser.parse_args()
+    if args.days > 0:
+        __import__("os").environ["SCAN_DAYS"] = str(args.days)
     today = datetime.now().date()
     client = Client()
     LIST_DIR.mkdir(parents=True, exist_ok=True)
@@ -563,8 +605,8 @@ def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     try:
-        if args.details_only and OUT.exists():
-            old = json.loads(OUT.read_text(encoding="utf-8"))
+        if args.details_only and PROGRESS.exists():
+            old = json.loads(PROGRESS.read_text(encoding="utf-8"))
             rows = old.get("list_rows") or []
         if not rows:
             rows = collect_lists(client, today)
@@ -582,8 +624,9 @@ def main() -> None:
         }
         # Keep list rows locally so details can resume, but this file is gitignored.
         payload["list_rows"] = rows
-        OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        print("写出", OUT, "列表", len(rows), "正文", len(items))
+        PROGRESS.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        merged = merge_notices(items, payload["scanned_at"], today)
+        print("写出", OUT, "本次", len(items), "合计", merged)
     except StopScan as exc:
         print("停止:", exc)
         raise SystemExit(2)

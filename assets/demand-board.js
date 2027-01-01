@@ -78,6 +78,7 @@
 
   function applyTags(items) {
     (items || []).forEach(function (item) {
+      if (item.tags && item.tags.length) return;
       item.tags = extractTags(item);
     });
     return items || [];
@@ -183,23 +184,26 @@
     document.head.appendChild(style);
   }
 
-  function filterPanel(items) {
+  function filterPanel(items, withSources) {
     var counts = regionCounts(items);
     var sources = sourceNames(items);
-    var tabs =
-      '<button type="button" class="pick on" data-source="all"><b>' +
-      items.length +
-      "</b><span>全部</span></button>";
-    sources.forEach(function (name) {
-      tabs +=
-        '<button type="button" class="pick" data-source="' +
-        esc(name) +
-        '"><b>' +
-        counts[name] +
-        "</b><span>" +
-        esc(name) +
-        "</span></button>";
-    });
+    var tabs = "";
+    if (withSources !== false) {
+      tabs =
+        '<button type="button" class="pick on" data-source="all"><b>' +
+        items.length +
+        "</b><span>全部</span></button>";
+      sources.forEach(function (name) {
+        tabs +=
+          '<button type="button" class="pick" data-source="' +
+          esc(name) +
+          '"><b>' +
+          counts[name] +
+          "</b><span>" +
+          esc(name) +
+          "</span></button>";
+      });
+    }
     var tabColumns = sources.length + 1;
     var tags = tagCounts(items)
       .map(function (row) {
@@ -216,11 +220,13 @@
       .join("");
     return (
       '<div class="detail-filters" data-detail-filters>' +
-      '<div class="main-tags" style="grid-template-columns:repeat(' +
-      tabColumns +
-      ',minmax(0,1fr))">' +
-      tabs +
-      "</div>" +
+      (tabs
+        ? '<div class="main-tags" style="grid-template-columns:repeat(' +
+          tabColumns +
+          ',minmax(0,1fr))">' +
+          tabs +
+          "</div>"
+        : "") +
       '<p class="map-status" data-map-status>当前：全部 ' +
       items.length +
       "</p>" +
@@ -289,11 +295,14 @@
         .map(function (row) {
           var ratio = Math.pow(row[1] / top, 0.62);
           var size = Math.round(13 + ratio * 43);
+          var tip = row[0] + " " + row[1] + "条";
           return (
             '<span class="cloud-word" data-size="' +
             size +
+            '" data-tip="' +
+            esc(tip) +
             '" title="' +
-            row[1] +
+            esc(tip) +
             '" style="position:absolute;left:0;top:0;line-height:1;font-weight:700;white-space:nowrap;font-size:' +
             size +
             "px;color:" +
@@ -425,6 +434,45 @@
 
   function layoutClouds() {
     Array.prototype.forEach.call(document.querySelectorAll(".cloud"), layoutCloud);
+    bindCloudTips();
+  }
+
+  function cloudTipNode() {
+    var tip = document.querySelector(".cloud-tip");
+    if (tip) return tip;
+    tip = document.createElement("div");
+    tip.className = "cloud-tip";
+    document.body.appendChild(tip);
+    return tip;
+  }
+
+  function moveCloudTip(event) {
+    var tip = cloudTipNode();
+    var x = event.clientX + 14;
+    var y = event.clientY + 16;
+    var width = tip.offsetWidth || 120;
+    var height = tip.offsetHeight || 32;
+    if (x + width > window.innerWidth - 8) x = event.clientX - width - 12;
+    if (y + height > window.innerHeight - 8) y = event.clientY - height - 12;
+    tip.style.left = Math.max(8, x) + "px";
+    tip.style.top = Math.max(8, y) + "px";
+  }
+
+  function bindCloudTips() {
+    var tip = cloudTipNode();
+    Array.prototype.forEach.call(document.querySelectorAll(".cloud-word"), function (word) {
+      if (word.getAttribute("data-tip-bound") === "1") return;
+      word.setAttribute("data-tip-bound", "1");
+      word.addEventListener("mouseenter", function (event) {
+        tip.textContent = word.getAttribute("data-tip") || word.textContent + " " + (word.getAttribute("title") || "");
+        tip.style.display = "block";
+        moveCloudTip(event);
+      });
+      word.addEventListener("mousemove", moveCloudTip);
+      word.addEventListener("mouseleave", function () {
+        tip.style.display = "none";
+      });
+    });
   }
 
   function hotHtml(items) {
@@ -952,7 +1000,7 @@
       weekData.week +
       "周</p>" +
       mapBlock(items, false) +
-      filterPanel(items) +
+      filterPanel(items, false) +
       "</section>" +
       '<section data-list><h2>本周条目</h2><table><thead><tr><th>标题与采购或工作内容</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
     listState.box = main.querySelector("[data-list]");

@@ -118,8 +118,42 @@ def load_vocab() -> dict:
     return json.loads(TAGS_FILE.read_text(encoding="utf-8"))
 
 
+WORK_MARKS = (
+    "采购需求",
+    "采购内容",
+    "招标内容",
+    "招标范围",
+    "项目概况",
+    "建设内容",
+    "服务内容",
+    "工作内容",
+    "标段划分",
+)
+
+
+def work_excerpt(text: str, limit: int = 420) -> str:
+    blob = plain_text(text)
+    if not blob:
+        return ""
+    start = 0
+    for mark in WORK_MARKS:
+        pos = blob.find(mark)
+        if pos >= 0:
+            start = pos
+            break
+    return blob[start : start + limit]
+
+
 def article_text(item: dict) -> str:
-    return str(item.get("title") or "")
+    title = str(item.get("title") or "")
+    summary = plain_text(item.get("summary") or "")
+    excerpt = work_excerpt(item.get("detail") or "")
+    parts = [title]
+    if summary and summary != title:
+        parts.append(summary[:240])
+    if excerpt and excerpt not in parts:
+        parts.append(excerpt)
+    return " ".join(parts).strip()
 
 
 def clean_title(title: str, vocab: dict) -> str:
@@ -143,28 +177,58 @@ def skip_tag(name: str, tag: dict, text: str) -> bool:
     return False
 
 
-def match_vocab(text: str, vocab: dict) -> list[str]:
+def word_hit(word: str, text: str) -> bool:
+    if word.isascii() and any(ch.isalnum() for ch in word):
+        return re.search(r"(?<![A-Za-z0-9])" + re.escape(word) + r"(?![A-Za-z0-9])", text, re.I) is not None
+    return word in text
+
+
+def match_vocab(text: str, vocab: dict, min_word_len: int = 0) -> list[str]:
     found = []
     for tag in vocab.get("tags") or []:
         name = str(tag.get("name") or "").strip()
         if not name or skip_tag(name, tag, text):
             continue
         words = [str(word) for word in (tag.get("match") or []) if word]
-        if any(word in text for word in words):
+        if min_word_len:
+            words = [word for word in words if word.isascii() or len(word) >= min_word_len]
+        if any(word_hit(word, text) for word in words):
             found.append(name)
-    return found
+    specific = []
+    for name in found:
+        if any(other != name and name in other for other in found):
+            continue
+        specific.append(name)
+    return specific
+
+
+def strip_noise(text: str, vocab: dict) -> str:
+    for noise in vocab.get("noise") or []:
+        noise = str(noise)
+        if noise:
+            text = text.replace(noise, " ")
+    return text
 
 
 def extract_tags(item: dict, vocab: dict | None = None) -> list[str]:
     vocab = vocab or load_vocab()
-    title = article_text(item)
-    for noise in vocab.get("noise") or []:
-        noise = str(noise)
-        if noise:
-            title = title.replace(noise, " ")
-    found = match_vocab(title, vocab)
-    if found:
-        return found
+    title = str(item.get("title") or "")
+    summary = plain_text(item.get("summary") or "")
+    head = title if not summary or summary == title else f"{title} {summary[:240]}"
+    excerpt = work_excerpt(item.get("detail") or "")
+    head = strip_noise(head, vocab)
+    excerpt = strip_noise(excerpt, vocab)
+    found = match_vocab(head, vocab)
+    for name in match_vocab(excerpt, vocab, min_word_len=3):
+        if name not in found:
+            found.append(name)
+    specific = []
+    for name in found:
+        if any(other != name and name in other for other in found):
+            continue
+        specific.append(name)
+    if specific:
+        return specific
     phrase = clean_title(item.get("title") or "", vocab)
     if len(phrase) >= 4:
         return [phrase[:24]]
@@ -225,19 +289,21 @@ def public_item(item: dict, vocab: dict) -> dict:
     if not detail:
         detail = summary or "公告没有写出具体采购或工作内容。"
     published = item_day(item)
-    row = {
+    tagged = {
         "title": item.get("title") or "",
+        "summary": summary,
+        "detail": detail,
+    }
+    excerpt = work_excerpt(detail, 420) or detail[:420]
+    row = {
+        "title": tagged["title"],
         "url": item.get("url") or "",
         "region": item.get("region") or "",
         "business": item.get("business") or "",
-        "info_type": item.get("info_type") or "",
         "published_at": published.isoformat() if published else str(item.get("published_at") or "")[:10],
-        "summary": summary,
-        "detail": detail,
-        "buyer": item.get("buyer") or "",
-        "budget": item.get("budget") or "",
+        "detail": excerpt,
     }
-    row["tags"] = extract_tags(row, vocab)
+    row["tags"] = extract_tags(tagged, vocab)
     return row
 
 
@@ -289,7 +355,8 @@ def css() -> str:
     .board-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; }
     .board-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
     .cloud { position: relative; min-height: 520px; overflow: hidden; }
-    .cloud-word { position: absolute; left: 0; top: 0; line-height: 1; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+    .cloud-word { position: absolute; left: 0; top: 0; line-height: 1; font-weight: 700; letter-spacing: .01em; white-space: nowrap; cursor: default; }
+    .cloud-tip { display: none; position: fixed; z-index: 40; padding: 6px 10px; border-radius: 8px; background: #143f4c; color: #fff; font-size: 13px; line-height: 1.4; pointer-events: none; box-shadow: 0 8px 20px rgba(20,63,76,.18); white-space: nowrap; }
     .rank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .rank span { display: block; margin-top: 6px; line-height: 1.45; }
     .rank div:first-child { background: #143f4c; color: #fff; }
@@ -383,7 +450,7 @@ def page(
     </nav>
   </header>
   <main {body_attrs}></main>
-  <script src="{html.escape(prefix)}demand-board.js?v=20270101h"></script>
+  <script src="{html.escape(prefix)}demand-board.js?v=20270101k"></script>
 </body>
 </html>
 """
@@ -408,7 +475,8 @@ def write_week_json(year: int, week: int, items: list[dict], scanned_at: str, vo
         "items": [public_item(item, vocab) for item in week_items],
     }
     path = week_json_path(year, week)
-    write_json(path, payload)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return path
 
 

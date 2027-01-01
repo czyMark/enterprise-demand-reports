@@ -1,6 +1,7 @@
 cache/
 site/
 data/notices.json
+data/extra_*.json
 data/scans/
 scripts/_probe_*.py
 __pycache__/

@@ -1,7 +1,7 @@
 {
   "title": "国内企业热门需求",
   "today": "2027-01-01",
-  "scanned_at": "2027-01-01 10:35:11",
+  "scanned_at": "2027-01-01 14:17:24",
   "latest_daily": "2026/第53周/2027-01-01.html",
   "latest_board": "2026/第53周/index.html",
   "weeks": [
@@ -10,7 +10,7 @@
       "week": 53,
       "start": "2026-12-28",
       "end": "2027-01-03",
-      "count": 12955,
+      "count": 22414,
       "status": "本周进行中",
       "href": "2026/第53周/index.html",
       "file": "data/weeks/2026-W53.json"
