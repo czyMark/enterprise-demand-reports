@@ -187,34 +187,161 @@
     );
   }
 
+  function cloudColor(ratio) {
+    var dark = [18, 58, 70];
+    var light = [132, 164, 170];
+    var rgb = dark.map(function (value, index) {
+      return Math.round(light[index] + (value - light[index]) * ratio);
+    });
+    return "rgb(" + rgb.join(",") + ")";
+  }
+
   function barsHtml(items) {
     var rows = tagCounts(items);
     if (!rows.length) return "<p>这一周还没有可统计的标签。</p>";
     var top = rows[0][1] || 1;
     return (
-      '<div class="cloud" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;min-height:280px;padding:8px 4px 4px">' +
+      '<div class="cloud" style="position:relative;display:block;min-height:520px;overflow:hidden">' +
       rows
-        .map(function (row, index) {
-          var ratio = Math.pow(row[1] / top, 0.55);
-          var size = Math.round(14 + ratio * 30);
-          var color = index < 3 ? "#143f4c" : index < 12 ? "#1f6a78" : "#3e5d66";
+        .map(function (row) {
+          var ratio = Math.pow(row[1] / top, 0.62);
+          var size = Math.round(13 + ratio * 43);
           return (
-            '<span class="cloud-word" title="' +
+            '<span class="cloud-word" data-size="' +
+            size +
+            '" title="' +
             row[1] +
-            '" style="display:inline-flex;align-items:baseline;line-height:1.1;font-weight:700;font-size:' +
+            '" style="position:absolute;left:0;top:0;line-height:1;font-weight:700;white-space:nowrap;font-size:' +
             size +
             "px;color:" +
-            color +
+            cloudColor(ratio) +
             '">' +
             esc(row[0]) +
-            '<small style="margin-left:4px;font-size:.42em;font-weight:600;opacity:.72">' +
-            row[1] +
-            "</small></span>"
+            "</span>"
           );
         })
         .join("") +
       "</div>"
     );
+  }
+
+  function overlaps(box, placed, pad) {
+    for (var i = 0; i < placed.length; i++) {
+      var other = placed[i];
+      if (!(box.r + pad < other.l || box.l - pad > other.r || box.b + pad < other.t || box.t - pad > other.b)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function findSpot(w, h, width, height, placed) {
+    var cx = width / 2;
+    var cy = height / 2;
+    var pad = 8;
+    if (w > width - 16 || h > height - 16) return null;
+    for (var step = 0; step < 7000; step++) {
+      var angle = step * 0.41;
+      var radius = step === 0 ? 0 : 5 + step * 0.68;
+      var x = cx + Math.cos(angle) * radius * 1.42 - w / 2;
+      var y = cy + Math.sin(angle) * radius * 0.9 - h / 2;
+      if (x < 8 || y < 8 || x + w > width - 8 || y + h > height - 8) continue;
+      var box = { l: x, t: y, r: x + w, b: y + h };
+      if (!overlaps(box, placed, pad)) return box;
+    }
+    return null;
+  }
+
+  function layoutCloud(root) {
+    var words = Array.prototype.slice.call(root.querySelectorAll(".cloud-word"));
+    if (!words.length) return;
+    var width = Math.max(280, root.clientWidth);
+    var height = Math.max(480, Math.round(width * 0.7));
+    root.style.position = "relative";
+    root.style.display = "block";
+    root.style.visibility = "hidden";
+    var scale = width < 760 ? Math.max(0.55, width / 900) : 1;
+    words.forEach(function (word) {
+      var base = parseFloat(word.getAttribute("data-size") || word.style.fontSize || "16");
+      word.style.fontSize = Math.max(12, Math.round(base * scale)) + "px";
+    });
+    words.sort(function (a, b) {
+      return parseFloat(b.style.fontSize || "0") - parseFloat(a.style.fontSize || "0");
+    });
+    var placed = [];
+    var attempt = 0;
+    while (attempt < 12) {
+      root.style.height = height + "px";
+      placed = [];
+      var failed = false;
+      for (var i = 0; i < words.length; i++) {
+        var word = words[i];
+        var size = parseFloat(word.style.fontSize || "16");
+        word.style.position = "absolute";
+        word.style.whiteSpace = "nowrap";
+        word.style.lineHeight = "1";
+        word.style.left = "0px";
+        word.style.top = "0px";
+        while (word.offsetWidth > width - 20 && size > 12) {
+          size -= 1;
+          word.style.fontSize = size + "px";
+        }
+        var spot = findSpot(word.offsetWidth, word.offsetHeight, width, height, placed);
+        if (!spot) {
+          failed = true;
+          break;
+        }
+        word.style.left = Math.round(spot.l) + "px";
+        word.style.top = Math.round(spot.t) + "px";
+        placed.push(spot);
+      }
+      if (!failed) break;
+      height += 80;
+      attempt += 1;
+    }
+    var bottom = 0;
+    placed.forEach(function (box) {
+      if (box.b > bottom) bottom = box.b;
+    });
+    if (placed.length < words.length) {
+      var cursorX = 8;
+      var cursorY = bottom + 16;
+      var rowH = 0;
+      for (var j = placed.length; j < words.length; j++) {
+        var rest = words[j];
+        var restW = rest.offsetWidth;
+        var restH = rest.offsetHeight;
+        if (cursorX > 8 && cursorX + restW > width - 8) {
+          cursorX = 8;
+          cursorY += rowH + 10;
+          rowH = 0;
+        }
+        rest.style.left = Math.round(cursorX) + "px";
+        rest.style.top = Math.round(cursorY) + "px";
+        cursorX += restW + 12;
+        if (restH > rowH) rowH = restH;
+        bottom = cursorY + restH;
+      }
+    }
+    var minTop = Infinity;
+    var maxBottom = 0;
+    words.forEach(function (word) {
+      var top = parseFloat(word.style.top) || 0;
+      var wordBottom = top + word.offsetHeight;
+      if (top < minTop) minTop = top;
+      if (wordBottom > maxBottom) maxBottom = wordBottom;
+    });
+    if (!isFinite(minTop)) minTop = 0;
+    var shiftY = 26 - minTop;
+    words.forEach(function (word) {
+      word.style.top = Math.round((parseFloat(word.style.top) || 0) + shiftY) + "px";
+    });
+    root.style.height = Math.ceil(maxBottom + shiftY + 26) + "px";
+    root.style.visibility = "visible";
+  }
+
+  function layoutClouds() {
+    Array.prototype.forEach.call(document.querySelectorAll(".cloud"), layoutCloud);
   }
 
   function hotHtml(items) {
@@ -614,6 +741,8 @@
       "</section>";
     bindFullscreen();
     bindFilters(items);
+    layoutClouds();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutClouds);
     loadMap();
   }
 
@@ -711,6 +840,15 @@
       })
       .catch(fail);
   }
+
+  var cloudTimer = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(layoutClouds, 120);
+  });
+  document.addEventListener("fullscreenchange", function () {
+    setTimeout(layoutClouds, 60);
+  });
 
   if (page === "home") {
     fetchJson(main.getAttribute("data-index")).then(renderHome).catch(fail);

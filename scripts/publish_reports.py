@@ -288,9 +288,8 @@ def css() -> str:
     .kpis span, .rank span { color: var(--muted); font-size: 13px; }
     .board-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; }
     .board-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
-    .cloud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; min-height: 280px; padding: 8px 4px 4px; }
-    .cloud-word { display: inline-flex; align-items: baseline; line-height: 1.1; font-weight: 700; letter-spacing: .01em; }
-    .cloud-word small { margin-left: 4px; font-size: .42em; font-weight: 600; opacity: .72; }
+    .cloud { position: relative; min-height: 520px; overflow: hidden; }
+    .cloud-word { position: absolute; left: 0; top: 0; line-height: 1; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
     .rank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .rank span { display: block; margin-top: 6px; line-height: 1.45; }
     .rank div:first-child { background: #143f4c; color: #fff; }
@@ -335,7 +334,7 @@ def css() -> str:
       header { flex-direction: column; align-items: flex-start; padding: 18px 16px; }
       body.board main, main { padding: 16px; }
       .kpis, .board-grid, .rank { grid-template-columns: 1fr 1fr; }
-      .cloud { min-height: 220px; gap: 8px 12px; }
+      .cloud { min-height: 420px; }
     }
     @media (max-width: 560px) {
       .kpis, .board-grid, .rank { grid-template-columns: 1fr; }
@@ -381,7 +380,7 @@ def page(
     </nav>
   </header>
   <main {body_attrs}></main>
-  <script src="{html.escape(prefix)}demand-board.js"></script>
+  <script src="{html.escape(prefix)}demand-board.js?v=20270101c"></script>
 </body>
 </html>
 """
