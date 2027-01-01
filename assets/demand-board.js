@@ -877,8 +877,30 @@
     observer.observe(listState.sentinel);
   }
 
+  function partKey(name) {
+    var bytes = new TextEncoder().encode(name || "未写地区");
+    var hex = "";
+    for (var i = 0; i < bytes.length; i += 1) {
+      var piece = bytes[i].toString(16);
+      hex += piece.length < 2 ? "0" + piece : piece;
+    }
+    return hex;
+  }
+
+  function filterPartsBase() {
+    var base = main.getAttribute("data-parts") || "";
+    if (filterState.tag !== "all") return base + "by-tag/" + partKey(filterState.tag) + "/";
+    var region = filterState.region !== "all" ? filterState.region : filterState.source;
+    if (region && region !== "all") return base + "by-region/" + partKey(region) + "/";
+    return base;
+  }
+
   function applyListFilter() {
-    if (listState.body) resetList();
+    if (listState.body) {
+      startParts(filterPartsBase()).then(function () {
+        resetList();
+      }).catch(fail);
+    }
     document.querySelectorAll("a.card.entry").forEach(function (node) {
       var region = node.getAttribute("data-region") || "";
       var tags = node.getAttribute("data-tags") || "";
@@ -1191,7 +1213,7 @@
     });
   }
 
-  function renderDetail() {
+  function renderDetailShell() {
     var stats = weekStats || {};
     scopeStats = stats;
     main.innerHTML =
@@ -1210,9 +1232,13 @@
     filterState = { source: "all", region: "all", tag: "all" };
     bindFilters();
     refreshDetailFilters();
+    loadMap();
+  }
+
+  function renderDetail() {
+    renderDetailShell();
     resetList();
     bindLazy();
-    loadMap();
   }
 
   function renderDaily() {
@@ -1248,19 +1274,6 @@
     filterState = { source: "all", region: "all", tag: "all" };
     bindFilters();
     refreshDetailFilters();
-    ensureVisible(12)
-      .then(function (visible) {
-        var box = main.querySelector("[data-featured]");
-        var featured = visible.slice(0, 12);
-        if (box) {
-          box.innerHTML =
-            "<h2>今日值得看的需求</h2>" +
-            (featured.length ? featured.map(cardHtml).join("") : "<p>今天没有可单列的需求。</p>");
-        }
-        resetList();
-        bindLazy();
-      })
-      .catch(fail);
     loadMap();
   }
 
@@ -1280,10 +1293,15 @@
       return;
     }
     if (page === "detail") {
-      Promise.all([fetchJson(main.getAttribute("data-stats")), startParts(main.getAttribute("data-parts") || "")])
-        .then(function (result) {
-          weekStats = result[0];
-          renderDetail();
+      fetchJson(main.getAttribute("data-stats"))
+        .then(function (stats) {
+          weekStats = stats;
+          renderDetailShell();
+          return startParts(filterPartsBase());
+        })
+        .then(function () {
+          resetList();
+          bindLazy();
         })
         .catch(fail);
       return;
@@ -1293,12 +1311,26 @@
       Promise.all([
         fetchJson(main.getAttribute("data-daily")),
         prevDailyUrl ? fetchJson(prevDailyUrl).catch(function () { return null; }) : Promise.resolve(null),
-        startParts(main.getAttribute("data-parts") || ""),
       ])
         .then(function (result) {
           dailyStats = result[0];
           prevDaily = result[1];
           renderDaily();
+          return startParts(main.getAttribute("data-parts") || "");
+        })
+        .then(function () {
+          return ensureVisible(12);
+        })
+        .then(function (visible) {
+          var box = main.querySelector("[data-featured]");
+          var featured = (visible || []).slice(0, 12);
+          if (box) {
+            box.innerHTML =
+              "<h2>今日值得看的需求</h2>" +
+              (featured.length ? featured.map(cardHtml).join("") : "<p>今天没有可单列的需求。</p>");
+          }
+          resetList();
+          bindLazy();
         })
         .catch(fail);
     }

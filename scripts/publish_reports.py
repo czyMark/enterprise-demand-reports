@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import shutil
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -141,8 +142,20 @@ def clear_json_dir(folder: Path) -> None:
         old.unlink()
 
 
+def part_key(name: str) -> str:
+    return (name or "未写地区").encode("utf-8").hex()
+
+
+def clear_part_tree(folder: Path) -> None:
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+
+
 def write_parts(folder: Path, items: list[dict]) -> dict:
-    clear_json_dir(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.json"):
+        old.unlink()
     pages = 0
     for start in range(0, len(items), PAGE_SIZE):
         pages += 1
@@ -150,6 +163,24 @@ def write_parts(folder: Path, items: list[dict]) -> dict:
     manifest = {"page_size": PAGE_SIZE, "pages": pages, "total": len(items)}
     write_compact(folder / "index.json", manifest)
     return manifest
+
+
+def write_grouped_parts(folder: Path, items: list[dict], allowed: set[str] | None = None) -> None:
+    clear_part_tree(folder)
+    write_parts(folder, items)
+    by_tag: dict[str, list[dict]] = {}
+    by_region: dict[str, list[dict]] = {}
+    for item in items:
+        region = item.get("region") or "未写地区"
+        by_region.setdefault(region, []).append(item)
+        for tag in item.get("tags") or []:
+            if allowed is not None and tag not in allowed:
+                continue
+            by_tag.setdefault(tag, []).append(item)
+    for name, rows in by_tag.items():
+        write_parts(folder / "by-tag" / part_key(name), rows)
+    for name, rows in by_region.items():
+        write_parts(folder / "by-region" / part_key(name), rows)
 
 
 def allowed_tags(vocab: dict) -> set[str]:
@@ -511,7 +542,7 @@ def page(
     </nav>
   </header>
   <main {body_attrs}></main>
-  <script src="{html.escape(prefix)}demand-board.js?v=20270102a"></script>
+  <script src="{html.escape(prefix)}demand-board.js?v=20270102b"></script>
 </body>
 </html>
 """
@@ -539,7 +570,7 @@ def write_week_json(year: int, week: int, items: list[dict], scanned_at: str, vo
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     write_week_stats(year, week, payload["items"], scanned_at, vocab, start, end)
-    write_parts(week_parts_dir(year, week), payload["items"])
+    write_grouped_parts(week_parts_dir(year, week), payload["items"], allowed_tags(vocab))
     return path
 
 
@@ -608,7 +639,7 @@ def write_daily_json(day: date, items: list[dict], scanned_at: str, vocab: dict)
     }
     path = DAILY_DIR / f"{day.isoformat()}.json"
     write_json(path, payload)
-    write_parts(daily_parts_dir(day), day_items)
+    write_grouped_parts(daily_parts_dir(day), day_items, allowed)
     return path
 
 
