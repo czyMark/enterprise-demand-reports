@@ -43,6 +43,11 @@
     .china-map-block { display: grid; gap: 12px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); }
+    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
+    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
+    .china-map-block .all-tag button.pick b { font-size: 18px; }
+    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
+    .china-map-block .sub-tags button.pick b { font-size: 22px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -102,18 +107,6 @@
         <a class="primary" href="2026/第53周/index.html">打开本周看板</a>
         <a class="primary" href="2026/第53周/2026-12-31.html">今日日报 2026-12-31</a>
       </div>
-    </section>
-    <section>
-      <h2>各地区需求个数</h2>
-      
-    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="link" data-geo="assets/china.json" data-detail-href="2026/第53周/详情.html">
-      <div class="all-tag"><button type="button" class="pick on" data-value="all"><b>2915</b><span>全部</span></button></div>
-      <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
-      <p class="map-status" data-map-status>当前：全部 2915</p>
-      <div class="sub-tags"><button type="button" class="pick" data-value="央企招投标"><b>719</b><span>央企招投标</span></button><button type="button" class="pick" data-value="新疆建设兵团"><b>19</b><span>新疆建设兵团</span></button></div>
-      <script type="application/json" id="region-counts">{"新疆建设兵团": 19, "新疆维吾尔自治区": 180, "青海省": 63, "甘肃省": 56, "西藏自治区": 45, "云南省": 99, "贵州省": 167, "四川省": 473, "重庆市": 103, "广西壮族自治区": 104, "广东省": 277, "湖南省": 2, "湖北省": 7, "河南省": 51, "山东省": 26, "江西省": 212, "福建省": 44, "安徽省": 14, "浙江省": 21, "江苏省": 18, "上海市": 43, "黑龙江省": 18, "吉林省": 8, "辽宁省": 18, "内蒙古自治区": 7, "山西省": 12, "河北省": 37, "天津市": 10, "北京": 34, "央企招投标": 719, "陕西省": 27, "海南省": 1}</script>
-    </div>
-    
     </section>
     <section>
       <h2>历史看板</h2>
@@ -184,7 +177,6 @@
       apply();
     })();
   </script>
-  <script src="assets/echarts.min.js"></script>
-  <script src="assets/china-map.js"></script>
+  
 </body>
 </html>

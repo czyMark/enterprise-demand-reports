@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
+
+from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[1]
 BOARD = ROOT
@@ -190,6 +193,11 @@ def css() -> str:
     .china-map-block { display: grid; gap: 12px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); }
+    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
+    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
+    .china-map-block .all-tag button.pick b { font-size: 18px; }
+    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
+    .china-map-block .sub-tags button.pick b { font-size: 22px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -339,8 +347,23 @@ def page(
 """
 
 
+def plain_text(value: str) -> str:
+    text = value or ""
+    for _ in range(4):
+        text = html.unescape(text)
+        if "<" not in text:
+            break
+        soup = BeautifulSoup(text, "html.parser")
+        for node in soup(["script", "style"]):
+            node.decompose()
+        text = soup.get_text(" ", strip=True)
+    text = html.unescape(text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def work_html(item: dict, limit: int = 420) -> str:
-    text = (item.get("detail") or item.get("summary") or "").strip()
+    text = plain_text(item.get("detail") or item.get("summary") or "")
     if not text:
         return "公告没有写出具体采购或工作内容。"
     if len(text) > limit:
@@ -492,7 +515,7 @@ def write_daily(day: date, items: list[dict], scanned_at: str) -> Path:
     title = f"{year}年第{week}周 · {day.month}月{day.day}日需求日报"
     subtitle = (
         f"星期{WEEKDAYS[day.weekday()]}　本周 {start.isoformat()} 至 {end.isoformat()}　"
-        f"扫描时间 {html.escape(scanned_at)}　只统计当天发布、并且能看到正文的公开需求。"
+        f"扫描时间 {html.escape(scanned_at)}"
     )
     picks = featured(day_items)
     body = f"""
@@ -704,10 +727,7 @@ def week_board_html(year: int, week: int, items: list[dict], today: date, scanne
     week_items = [item for item in items if start <= item["published_date"] <= end]
     finished = today >= end
     status = "本周总结" if finished else "本周进行中"
-    if not finished:
-        status_note = f"本周总结将在周日 {end.isoformat()} 发布。现在先看已经采到的方向。"
-    else:
-        status_note = "这是本周数据看板。点看详情，再点地图上的地区查看对应条目。"
+    status_note = "" if finished else f"本周总结将在周日 {end.isoformat()} 发布。"
     subtitle = f"{year}年第{week}周　{start.isoformat()} 至 {end.isoformat()}　{status}　扫描 {html.escape(scanned_at)}"
     body = f"""
     <p class="kicker">{status}</p>
@@ -718,9 +738,9 @@ def week_board_html(year: int, week: int, items: list[dict], today: date, scanne
     {dashboard_block(week_items, items, start, today, finished)}
     <section>
       <h2>各地区需求个数</h2>
-      {stats_block(week_items, "../../assets/china.json", mode="link", detail_href="详情.html")}
+      {stats_block(week_items, "../../assets/china.json")}
     </section>
-    <p class="note">{html.escape(status_note)}</p>
+    {f'<p class="note">{html.escape(status_note)}</p>' if status_note else ""}
     """
     return page(f"{year}年第{week}周数据看板", subtitle, body, "../../index.html", layout="board", with_map=True)
 
@@ -738,7 +758,7 @@ def write_week_detail(year: int, week: int, items: list[dict], today: date) -> P
     folder.mkdir(parents=True, exist_ok=True)
     start, end = week_range(year, week)
     week_items = [item for item in items if start <= item["published_date"] <= min(end, today)]
-    subtitle = f"{year}年第{week}周详情　{start.isoformat()} 至 {end.isoformat()}　点地图上的地区，下面只显示该地区条目。每条直接写出采购或工作内容。"
+    subtitle = ""
     body = f"""
     <section>
       <p class="kicker">{year}年第{week}周</p>
@@ -786,11 +806,8 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
         weeks.append((year_i, week_i))
     weeks = sorted(set(weeks), reverse=True)
     year, week = iso_week(today)
-    start, end = week_range(year, week)
-    week_items = [item for item in items if start <= item["published_date"] <= min(end, today)]
     latest_daily = week_dir(year, week) / f"{today.isoformat()}.html"
     latest_link = f"{year}/第{week:02d}周/{today.isoformat()}.html"
-    detail_link = f"{year}/第{week:02d}周/详情.html"
     rows = []
     for year_i, week_i in weeks:
         start, end = week_range(year_i, week_i)
@@ -822,10 +839,6 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
       </div>
     </section>
     <section>
-      <h2>各地区需求个数</h2>
-      {stats_block(week_items, "assets/china.json", mode="link", detail_href=detail_link)}
-    </section>
-    <section>
       <h2>历史看板</h2>
       <table class="history">
         <tr><th>年周</th><th>日期</th><th>需求条数</th><th>状态</th></tr>
@@ -834,7 +847,7 @@ def write_home(items: list[dict], today: date, scanned_at: str) -> Path:
     </section>
     """
     path = BOARD / "index.html"
-    path.write_text(page(title, subtitle, body, "index.html", with_map=True), encoding="utf-8")
+    path.write_text(page(title, subtitle, body, "index.html"), encoding="utf-8")
     return path
 
 

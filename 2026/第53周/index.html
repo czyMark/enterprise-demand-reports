@@ -43,6 +43,11 @@
     .china-map-block { display: grid; gap: 12px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); }
+    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
+    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
+    .china-map-block .all-tag button.pick b { font-size: 18px; }
+    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
+    .china-map-block .sub-tags button.pick b { font-size: 22px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -128,7 +133,7 @@
     <section>
       <h2>各地区需求个数</h2>
       
-    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="link" data-geo="../../assets/china.json" data-detail-href="详情.html">
+    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="filter" data-geo="../../assets/china.json">
       <div class="all-tag"><button type="button" class="pick on" data-value="all"><b>2915</b><span>全部</span></button></div>
       <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
       <p class="map-status" data-map-status>当前：全部 2915</p>
@@ -137,7 +142,7 @@
     </div>
     
     </section>
-    <p class="note">本周总结将在周日 2027-01-03 发布。现在先看已经采到的方向。</p>
+    <p class="note">本周总结将在周日 2027-01-03 发布。</p>
     </main>
   <script>
     (function () {

@@ -3,8 +3,6 @@
   if (!root || !window.echarts) return;
 
   var geoUrl = root.getAttribute("data-geo") || "";
-  var mode = root.getAttribute("data-map-mode") || "filter";
-  var detailHref = root.getAttribute("data-detail-href") || "";
   var counts = {};
   var countsNode = document.getElementById("region-counts");
   try {
@@ -66,10 +64,6 @@
 
   function choose(region) {
     if (!region) return;
-    if (mode === "link" && detailHref) {
-      window.location.href = region === "all" ? detailHref : detailHref + "?region=" + encodeURIComponent(region);
-      return;
-    }
     if (window.selectDemandRegion) window.selectDemandRegion(region);
     else window.paintChinaMap(region);
   }
@@ -121,7 +115,7 @@
           {
             type: "map",
             map: "china",
-            roam: true,
+            roam: false,
             selectedMode: "single",
             data: data,
             nameProperty: "name",
@@ -143,7 +137,7 @@
         var queryRegion = new URLSearchParams(window.location.search).get("region");
         if (queryRegion) initial = queryRegion;
       } catch (err) {}
-      if (mode === "filter" && window.selectDemandRegion) window.selectDemandRegion(initial);
+      if (window.selectDemandRegion) window.selectDemandRegion(initial);
       else window.paintChinaMap(initial);
       window.addEventListener("resize", function () {
         chart.resize();

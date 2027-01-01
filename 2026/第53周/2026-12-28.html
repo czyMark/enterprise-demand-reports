@@ -43,6 +43,11 @@
     .china-map-block { display: grid; gap: 12px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); }
+    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
+    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
+    .china-map-block .all-tag button.pick b { font-size: 18px; }
+    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
+    .china-map-block .sub-tags button.pick b { font-size: 22px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -86,7 +91,7 @@
   <header>
     <div>
       <h1>国内企业热门需求</h1>
-      <p>星期一　本周 2026-12-28 至 2027-01-03　扫描时间 2026-12-31 22:02:22　只统计当天发布、并且能看到正文的公开需求。</p>
+      <p>星期一　本周 2026-12-28 至 2027-01-03　扫描时间 2026-12-31 22:02:22</p>
     </div>
     <nav>
       <a href="https://czymark.github.io/demand-nav/">导航</a>

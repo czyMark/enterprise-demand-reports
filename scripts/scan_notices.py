@@ -194,7 +194,20 @@ def parse_day(value: str):
 
 
 def clean(text: str) -> str:
-    return BeautifulSoup(text or "", "html.parser").get_text(" ", strip=True)
+    from html import unescape
+
+    value = text or ""
+    for _ in range(4):
+        value = unescape(value)
+        if "<" not in value:
+            break
+        soup = BeautifulSoup(value, "html.parser")
+        for node in soup(["script", "style"]):
+            node.decompose()
+        value = soup.get_text(" ", strip=True)
+    value = unescape(value)
+    value = re.sub(r"<[^>]+>", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def keep_notice(item: dict) -> bool:
