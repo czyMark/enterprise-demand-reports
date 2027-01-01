@@ -16,8 +16,10 @@ BOARD = ROOT
 SRC = ROOT / "data" / "notices.json"
 TAGS_FILE = ROOT / "data" / "tags.json"
 WEEKS_DIR = ROOT / "data" / "weeks"
+DAILY_DIR = ROOT / "data" / "daily"
 INDEX_FILE = ROOT / "data" / "index.json"
 MAX_AGE_DAYS = 14
+PAGE_SIZE = 15
 NAV_HREF = "https://czymark.github.io/demand-nav/"
 MAP_NAMES = {
     "北京": "北京市",
@@ -110,6 +112,65 @@ def week_json_name(year: int, week: int) -> str:
 
 def week_json_path(year: int, week: int) -> Path:
     return WEEKS_DIR / week_json_name(year, week)
+
+
+def week_stats_name(year: int, week: int) -> str:
+    return f"{year}-W{week:02d}-stats.json"
+
+
+def week_stats_path(year: int, week: int) -> Path:
+    return WEEKS_DIR / week_stats_name(year, week)
+
+
+def week_parts_dir(year: int, week: int) -> Path:
+    return WEEKS_DIR / f"{year}-W{week:02d}"
+
+
+def daily_parts_dir(day: date) -> Path:
+    return DAILY_DIR / day.isoformat()
+
+
+def write_compact(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def clear_json_dir(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.json"):
+        old.unlink()
+
+
+def write_parts(folder: Path, items: list[dict]) -> dict:
+    clear_json_dir(folder)
+    pages = 0
+    for start in range(0, len(items), PAGE_SIZE):
+        pages += 1
+        write_compact(folder / f"{pages:04d}.json", {"page": pages, "items": items[start : start + PAGE_SIZE]})
+    manifest = {"page_size": PAGE_SIZE, "pages": pages, "total": len(items)}
+    write_compact(folder / "index.json", manifest)
+    return manifest
+
+
+def allowed_tags(vocab: dict) -> set[str]:
+    return {str(tag.get("name")) for tag in vocab.get("tags") or [] if tag.get("name")}
+
+
+def tag_rows(items: list[dict], allowed: set[str]) -> list[list]:
+    counts: Counter[str] = Counter()
+    for item in items:
+        for tag in item.get("tags") or []:
+            if tag in allowed:
+                counts[tag] += 1
+    return [[name, count] for name, count in sorted(counts.items(), key=lambda row: (-row[1], row[0]))]
+
+
+def region_groups(items: list[dict]) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    for item in items:
+        name = item.get("region") or "未写地区"
+        groups.setdefault(name, []).append(item)
+    return groups
 
 
 def load_vocab() -> dict:
@@ -450,7 +511,7 @@ def page(
     </nav>
   </header>
   <main {body_attrs}></main>
-  <script src="{html.escape(prefix)}demand-board.js?v=20270101k"></script>
+  <script src="{html.escape(prefix)}demand-board.js?v=20270102a"></script>
 </body>
 </html>
 """
@@ -477,6 +538,40 @@ def write_week_json(year: int, week: int, items: list[dict], scanned_at: str, vo
     path = week_json_path(year, week)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_week_stats(year, week, payload["items"], scanned_at, vocab, start, end)
+    write_parts(week_parts_dir(year, week), payload["items"])
+    return path
+
+
+def write_week_stats(
+    year: int,
+    week: int,
+    items: list[dict],
+    scanned_at: str,
+    vocab: dict,
+    start: date,
+    end: date,
+) -> Path:
+    allowed = allowed_tags(vocab)
+    regions = Counter(item.get("region") or "未写地区" for item in items)
+    by_region = {}
+    for name, rows in region_groups(items).items():
+        by_region[name] = {"total": len(rows), "tags": tag_rows(rows, allowed)}
+    payload = {
+        "year": year,
+        "week": week,
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "scanned_at": scanned_at,
+        "total": len(items),
+        "construction": sum(1 for item in items if "工程" in (item.get("business") or "")),
+        "procurement": sum(1 for item in items if "采购" in (item.get("business") or "")),
+        "tags": tag_rows(items, allowed),
+        "regions": dict(regions),
+        "by_region": by_region,
+    }
+    path = week_stats_path(year, week)
+    write_compact(path, payload)
     return path
 
 
@@ -484,14 +579,19 @@ def write_daily_json(day: date, items: list[dict], scanned_at: str, vocab: dict)
     year, week = iso_week(day)
     items = with_published_date(items)
     day_items = [public_item(item, vocab) for item in items if item["published_date"] == day]
+    allowed = allowed_tags(vocab)
     tags = Counter()
     regions = Counter()
     business = Counter()
     for item in day_items:
         for tag in item.get("tags") or []:
-            tags[tag] += 1
-        regions[item.get("region") or ""] += 1
+            if tag in allowed:
+                tags[tag] += 1
+        regions[item.get("region") or "未写地区"] += 1
         business[item.get("business") or ""] += 1
+    by_region = {}
+    for name, rows in region_groups(day_items).items():
+        by_region[name] = {"total": len(rows), "tags": tag_rows(rows, allowed)}
     payload = {
         "date": day.isoformat(),
         "year": year,
@@ -499,12 +599,16 @@ def write_daily_json(day: date, items: list[dict], scanned_at: str, vocab: dict)
         "scanned_at": scanned_at,
         "total": len(day_items),
         "tags": dict(tags),
+        "tag_rows": tag_rows(day_items, allowed),
         "regions": dict(regions),
+        "by_region": by_region,
         "business": dict(business),
         "week_file": f"../weeks/{week_json_name(year, week)}",
+        "parts": f"{day.isoformat()}/",
     }
-    path = BOARD / "data" / "daily" / f"{day.isoformat()}.json"
+    path = DAILY_DIR / f"{day.isoformat()}.json"
     write_json(path, payload)
+    write_parts(daily_parts_dir(day), day_items)
     return path
 
 
@@ -513,10 +617,15 @@ def write_daily_page(day: date) -> Path:
     folder = week_dir(year, week)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{day.isoformat()}.html"
+    prev = day - timedelta(days=1)
+    prev_attr = ""
+    if (DAILY_DIR / f"{prev.isoformat()}.json").exists():
+        prev_attr = f' data-prev-daily="{data_prefix("../../index.html")}daily/{prev.isoformat()}.json"'
     attrs = (
         f'data-page="daily" data-date="{day.isoformat()}" '
-        f'data-week="{data_prefix("../../index.html")}weeks/{week_json_name(year, week)}" '
-        f'data-tags="{data_prefix("../../index.html")}tags.json" '
+        f'data-daily="{data_prefix("../../index.html")}daily/{day.isoformat()}.json"'
+        f"{prev_attr} "
+        f'data-parts="{data_prefix("../../index.html")}daily/{day.isoformat()}/" '
         f'data-geo="{asset_prefix("../../index.html")}china.json" '
         f'data-assets="{asset_prefix("../../index.html")}"'
     )
@@ -538,11 +647,13 @@ def write_week_index(year: int, week: int, today: date) -> Path:
     start, end = week_range(year, week)
     finished = today >= end
     prev_year, prev_week = iso_week(start - timedelta(days=1))
+    prev_attr = ""
+    if week_stats_path(prev_year, prev_week).exists():
+        prev_attr = f' data-prev-stats="{data_prefix("../../index.html")}weeks/{week_stats_name(prev_year, prev_week)}"'
     attrs = (
         f'data-page="board" data-finished="{str(finished).lower()}" '
-        f'data-week="{data_prefix("../../index.html")}weeks/{week_json_name(year, week)}" '
-        f'data-prev="{data_prefix("../../index.html")}weeks/{week_json_name(prev_year, prev_week)}" '
-        f'data-tags="{data_prefix("../../index.html")}tags.json" '
+        f'data-stats="{data_prefix("../../index.html")}weeks/{week_stats_name(year, week)}"'
+        f"{prev_attr} "
         f'data-geo="{asset_prefix("../../index.html")}china.json" '
         f'data-assets="{asset_prefix("../../index.html")}"'
     )
@@ -559,8 +670,8 @@ def write_week_detail(year: int, week: int) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     attrs = (
         f'data-page="detail" '
-        f'data-week="{data_prefix("../../index.html")}weeks/{week_json_name(year, week)}" '
-        f'data-tags="{data_prefix("../../index.html")}tags.json" '
+        f'data-stats="{data_prefix("../../index.html")}weeks/{week_stats_name(year, week)}" '
+        f'data-parts="{data_prefix("../../index.html")}weeks/{year}-W{week:02d}/" '
         f'data-geo="{asset_prefix("../../index.html")}china.json" '
         f'data-assets="{asset_prefix("../../index.html")}"'
     )
@@ -592,11 +703,13 @@ def write_week_index_html(year: int, week: int, today: date, summary: bool = Fal
     start, end = week_range(year, week)
     finished = today >= end or summary
     prev_year, prev_week = iso_week(start - timedelta(days=1))
+    prev_attr = ""
+    if week_stats_path(prev_year, prev_week).exists():
+        prev_attr = f' data-prev-stats="{data_prefix("../../index.html")}weeks/{week_stats_name(prev_year, prev_week)}"'
     attrs = (
         f'data-page="board" data-finished="{str(finished).lower()}" '
-        f'data-week="{data_prefix("../../index.html")}weeks/{week_json_name(year, week)}" '
-        f'data-prev="{data_prefix("../../index.html")}weeks/{week_json_name(prev_year, prev_week)}" '
-        f'data-tags="{data_prefix("../../index.html")}tags.json" '
+        f'data-stats="{data_prefix("../../index.html")}weeks/{week_stats_name(year, week)}"'
+        f"{prev_attr} "
         f'data-geo="{asset_prefix("../../index.html")}china.json" '
         f'data-assets="{asset_prefix("../../index.html")}"'
     )

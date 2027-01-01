@@ -2,14 +2,20 @@
   var main = document.querySelector("main[data-page]");
   if (!main) return;
 
-  var PAGE_SIZE = 40;
+  var PAGE_SIZE = 15;
   var page = main.getAttribute("data-page") || "";
   var selected = "all";
   var filterState = { source: "all", region: "all", tag: "all" };
   var weekData = null;
   var prevData = null;
+  var weekStats = null;
+  var prevStats = null;
+  var dailyStats = null;
+  var prevDaily = null;
+  var scopeStats = null;
   var vocab = { noise: [], tags: [] };
   var listState = { items: [], shown: 0, box: null, body: null, sentinel: null };
+  var partState = { base: "", pages: 0, next: 1, items: [], busy: false };
 
   function esc(value) {
     return String(value || "")
@@ -20,7 +26,7 @@
   }
 
   function fetchJson(url) {
-    return fetch(url, { cache: "no-store" }).then(function (response) {
+    return fetch(url).then(function (response) {
       if (!response.ok) throw new Error(url);
       return response.json();
     });
@@ -149,13 +155,26 @@
   }
 
   function sourceNames(items) {
-    var counts = regionCounts(items);
-    return Object.keys(counts)
+    return sourceNamesFromCounts(regionCounts(items));
+  }
+
+  function sourceNamesFromCounts(counts) {
+    return Object.keys(counts || {})
       .filter(function (name) {
         return name && !isProvince(name);
       })
       .sort(function (a, b) {
-        return counts[b] - counts[a];
+        return (counts[b] || 0) - (counts[a] || 0);
+      });
+  }
+
+  function tagRowsFromDict(counts) {
+    return Object.keys(counts || {})
+      .map(function (name) {
+        return [name, counts[name] || 0];
+      })
+      .sort(function (a, b) {
+        return b[1] - a[1] || a[0].localeCompare(b[0], "zh");
       });
   }
 
@@ -185,13 +204,16 @@
   }
 
   function filterPanel(items, withSources) {
-    var counts = regionCounts(items);
-    var sources = sourceNames(items);
+    return filterPanelFromCounts(items.length, regionCounts(items), tagCounts(items), withSources);
+  }
+
+  function filterPanelFromCounts(total, counts, tagList, withSources) {
+    var sources = sourceNamesFromCounts(counts);
     var tabs = "";
     if (withSources !== false) {
       tabs =
         '<button type="button" class="pick on" data-source="all"><b>' +
-        items.length +
+        total +
         "</b><span>全部</span></button>";
       sources.forEach(function (name) {
         tabs +=
@@ -205,7 +227,7 @@
       });
     }
     var tabColumns = sources.length + 1;
-    var tags = tagCounts(items)
+    var tags = (tagList || [])
       .map(function (row) {
         return (
           '<button type="button" class="tag" data-tag="' +
@@ -228,7 +250,7 @@
           "</div>"
         : "") +
       '<p class="map-status" data-map-status>当前：全部 ' +
-      items.length +
+      total +
       "</p>" +
       '<div class="data-tags"><h3>按标签</h3><div class="tag-row">' +
       tags +
@@ -238,12 +260,15 @@
   }
 
   function mapBlock(items, withPicks) {
+    return mapBlockFromCounts(regionCounts(items), items.length, withPicks);
+  }
+
+  function mapBlockFromCounts(counts, total, withPicks) {
     ensureUiStyle();
-    var counts = regionCounts(items);
-    var extras = sourceNames(items);
+    var extras = sourceNamesFromCounts(counts);
     var buttons =
       '<button type="button" class="pick on" data-value="all"><b>' +
-      items.length +
+      total +
       "</b><span>全部</span></button>";
     extras.forEach(function (name) {
       buttons +=
@@ -267,7 +292,7 @@
           buttons +
           "</div>" +
           '<p class="map-status" data-map-status>当前：全部 ' +
-          items.length +
+          total +
           "</p>") +
       '<script type="application/json" id="region-counts">' +
       JSON.stringify(counts) +
@@ -286,7 +311,10 @@
   }
 
   function barsHtml(items) {
-    var rows = tagCounts(items);
+    return barsHtmlFromRows(tagCounts(items));
+  }
+
+  function barsHtmlFromRows(rows) {
     if (!rows.length) return "<p>这一周还没有可统计的标签。</p>";
     var top = rows[0][1] || 1;
     return (
@@ -705,12 +733,22 @@
     });
   }
 
-  function refreshDetailFilters(items) {
+  function scopedStats() {
+    var stats = scopeStats || { total: 0, regions: {}, tags: [], by_region: {} };
+    var name = filterState.region !== "all" ? filterState.region : filterState.source;
+    if (!name || name === "all") {
+      return { total: stats.total || 0, tags: stats.tags || [] };
+    }
+    var row = (stats.by_region || {})[name] || { total: 0, tags: [] };
+    return { total: row.total || 0, tags: row.tags || [] };
+  }
+
+  function refreshDetailFilters() {
     var root = document.querySelector("[data-detail-filters]");
     if (!root) return;
-    var scoped = scopedItems(items);
+    var scoped = scopedStats();
     var counts = {};
-    tagCounts(scoped).forEach(function (row) {
+    (scoped.tags || []).forEach(function (row) {
       counts[row[0]] = row[1];
     });
     if (filterState.tag !== "all" && !counts[filterState.tag]) filterState.tag = "all";
@@ -741,12 +779,39 @@
     var status = root.querySelector("[data-map-status]");
     if (!status) return;
     if (filterState.region !== "all") {
-      status.textContent = "当前：" + filterState.region + " " + scoped.length;
+      status.textContent = "当前：" + filterState.region + " " + scoped.total;
     } else if (filterState.source !== "all") {
-      status.textContent = "当前：" + filterState.source + " " + scoped.length;
+      status.textContent = "当前：" + filterState.source + " " + scoped.total;
     } else {
-      status.textContent = "当前：全部 " + scoped.length;
+      status.textContent = "当前：全部 " + scoped.total;
     }
+  }
+
+  function partUrl(pageNo) {
+    var num = String(pageNo);
+    while (num.length < 4) num = "0" + num;
+    return partState.base + num + ".json";
+  }
+
+  function visiblePartItems() {
+    return partState.items.filter(itemMatches);
+  }
+
+  function loadNextPart() {
+    if (partState.next > partState.pages) return Promise.resolve();
+    var pageNo = partState.next;
+    partState.next += 1;
+    return fetchJson(partUrl(pageNo)).then(function (payload) {
+      partState.items = partState.items.concat(payload.items || []);
+    });
+  }
+
+  function ensureVisible(need) {
+    var visible = visiblePartItems();
+    if (visible.length >= need || partState.next > partState.pages) return Promise.resolve(visible);
+    return loadNextPart().then(function () {
+      return ensureVisible(need);
+    });
   }
 
   function renderMore() {
@@ -757,20 +822,10 @@
     listState.shown += next.length;
   }
 
-  function fillVisible() {
-    renderMore();
-    if (!listState.sentinel || listState.shown >= listState.items.length) return;
-    var rect = listState.sentinel.getBoundingClientRect();
-    if (rect.top < window.innerHeight + 120) fillVisible();
-  }
-
-  function resetList(items) {
-    listState.items = filteredItems(items);
-    listState.shown = 0;
-    if (listState.body) listState.body.innerHTML = "";
-    fillVisible();
+  function updateEmpty() {
     var empty = listState.box && listState.box.querySelector(".empty-filter");
-    if (!listState.items.length) {
+    var done = partState.next > partState.pages;
+    if (!listState.items.length && done) {
       if (!empty && listState.box) {
         empty = document.createElement("p");
         empty.className = "note empty-filter";
@@ -783,9 +838,35 @@
     }
   }
 
+  function fillVisible() {
+    if (partState.busy) return;
+    partState.busy = true;
+    var need = Math.max(PAGE_SIZE, listState.shown + PAGE_SIZE);
+    ensureVisible(need)
+      .then(function (visible) {
+        listState.items = visible;
+        renderMore();
+        updateEmpty();
+        partState.busy = false;
+        if (!listState.sentinel) return;
+        var more = listState.shown < listState.items.length || partState.next <= partState.pages;
+        if (!more) return;
+        var rect = listState.sentinel.getBoundingClientRect();
+        if (rect.top < window.innerHeight + 120) fillVisible();
+      })
+      .catch(fail);
+  }
+
+  function resetList() {
+    listState.items = [];
+    listState.shown = 0;
+    if (listState.body) listState.body.innerHTML = "";
+    fillVisible();
+  }
+
   function bindLazy() {
     if (!listState.sentinel || !window.IntersectionObserver) {
-      while (listState.shown < listState.items.length) renderMore();
+      fillVisible();
       return;
     }
     var observer = new IntersectionObserver(function (entries) {
@@ -796,8 +877,8 @@
     observer.observe(listState.sentinel);
   }
 
-  function applyListFilter(items) {
-    if (listState.body) resetList(items);
+  function applyListFilter() {
+    if (listState.body) resetList();
     document.querySelectorAll("a.card.entry").forEach(function (node) {
       var region = node.getAttribute("data-region") || "";
       var tags = node.getAttribute("data-tags") || "";
@@ -813,26 +894,27 @@
     });
   }
 
-  function bindFilters(items) {
+  function bindFilters() {
     window.selectDemandRegion = function (value) {
       value = value || "all";
       selected = value;
       if (page === "detail" || page === "daily") {
-        if (value === "all" || sourceNames(items).indexOf(value) >= 0) {
+        var sources = sourceNamesFromCounts((scopeStats && scopeStats.regions) || {});
+        if (value === "all" || sources.indexOf(value) >= 0) {
           filterState.source = value;
           filterState.region = "all";
         } else {
           filterState.region = value;
         }
-        refreshDetailFilters(items);
+        refreshDetailFilters();
         if (window.paintChinaMap) {
           window.paintChinaMap(filterState.region !== "all" ? filterState.region : filterState.source);
         }
-        applyListFilter(items);
+        applyListFilter();
         return;
       }
       if (window.paintChinaMap) window.paintChinaMap(selected);
-      applyListFilter(items);
+      applyListFilter();
     };
     var panel = document.querySelector("[data-detail-filters]");
     if (!panel) return;
@@ -843,17 +925,17 @@
         filterState.region = "all";
         filterState.tag = "all";
         selected = filterState.source;
-        refreshDetailFilters(items);
+        refreshDetailFilters();
         if (window.paintChinaMap) window.paintChinaMap(filterState.source);
-        applyListFilter(items);
+        applyListFilter();
         return;
       }
       var tag = event.target.closest("button.tag");
       if (!tag || tag.hidden) return;
       var name = tag.getAttribute("data-tag") || "all";
       filterState.tag = filterState.tag === name ? "all" : name;
-      refreshDetailFilters(items);
-      applyListFilter(items);
+      refreshDetailFilters();
+      applyListFilter();
     });
   }
 
@@ -929,10 +1011,45 @@
       "</table></section>";
   }
 
-  function weekComment(items, prevItems, complete) {
-    if (!items.length) return "本周还没有可统计的招标和采购公告。";
-    var tops = tagCounts(items).slice(0, 3);
-    var text = "本周收到 " + items.length + " 条招标和采购公告。";
+  function heatConclusionFromRows(currRows, prevRows, complete) {
+    if (!complete) return "上周还没有完整存档。";
+    var prevTop = (prevRows || []).slice(0, 3).map(function (row) {
+      return row[0];
+    });
+    var currTop = (currRows || []).slice(0, 3).map(function (row) {
+      return row[0];
+    });
+    if (!prevTop.length || !currTop.length) return "这一周还没有足够的标签可以和上周对比。";
+    var kept = prevTop.filter(function (name) {
+      return currTop.indexOf(name) >= 0;
+    });
+    var lead = "";
+    if (prevTop[0] === currTop[0]) {
+      lead = "上周最热的是「" + prevTop[0] + "」，本周仍是第一，这个标签的热度在继续。";
+    } else if (currTop.indexOf(prevTop[0]) >= 0) {
+      lead =
+        "上周最热的是「" +
+        prevTop[0] +
+        "」，本周仍在前三，热度还在，但第一已经换成「" +
+        currTop[0] +
+        "」。";
+    } else {
+      lead =
+        "上周最热的是「" +
+        prevTop[0] +
+        "」，本周已不在前三，热门标签换成了「" +
+        currTop[0] +
+        "」。";
+    }
+    if (kept.length) lead += "上周前三里，本周仍在前三的有：" + kept.join("、") + "。";
+    else lead += "上周前三和本周前三没有重合。";
+    return lead;
+  }
+
+  function weekCommentFromStats(stats, prev, complete) {
+    if (!stats.total) return "本周还没有可统计的招标和采购公告。";
+    var tops = (stats.tags || []).slice(0, 3);
+    var text = "本周收到 " + stats.total + " 条招标和采购公告。";
     if (tops.length) {
       text +=
         "出现较多的是" +
@@ -943,19 +1060,95 @@
           .join("、") +
         "。";
     }
-    return text + heatConclusion(items, prevItems, complete);
+    return text + heatConclusionFromRows(stats.tags || [], (prev && prev.tags) || [], complete);
+  }
+
+  function continuityFromStats(curr, prev) {
+    var currMap = {};
+    var prevMap = {};
+    (curr.tags || []).forEach(function (row, index) {
+      currMap[row[0]] = { count: row[1], rank: index + 1 };
+    });
+    (prev.tags || []).forEach(function (row, index) {
+      prevMap[row[0]] = { count: row[1], rank: index + 1 };
+    });
+    var names = (prev.tags || []).map(function (row) {
+      return row[0];
+    });
+    (curr.tags || []).forEach(function (row) {
+      if (names.indexOf(row[0]) < 0) names.push(row[0]);
+    });
+    var html = "<table><tr><th>标签</th><th>上周</th><th>本周</th><th>热度</th></tr>";
+    names.forEach(function (name) {
+      var prevCount = (prevMap[name] && prevMap[name].count) || 0;
+      var currCount = (currMap[name] && currMap[name].count) || 0;
+      var status = heatStatus(
+        prevCount,
+        currCount,
+        prev.total ? prevCount / prev.total : 0,
+        curr.total ? currCount / curr.total : 0,
+        (prevMap[name] && prevMap[name].rank) || 99,
+        (currMap[name] && currMap[name].rank) || 99
+      );
+      html +=
+        "<tr><td>" +
+        esc(name) +
+        "</td><td>" +
+        prevCount +
+        "　" +
+        pct(prevCount, prev.total) +
+        "</td><td>" +
+        currCount +
+        "　" +
+        pct(currCount, curr.total) +
+        '</td><td><span class="pill">' +
+        esc(status) +
+        "</span></td></tr>";
+    });
+    return html + "</table>";
+  }
+
+  function dailySummaryFromStats(dayStats, prevStats) {
+    if (!dayStats.total) return "今天没有收到带日期、并且能看到正文的公开需求公告。";
+    var tops = (dayStats.tag_rows || tagRowsFromDict(dayStats.tags)).slice(0, 3);
+    var lead = tops
+      .map(function (row) {
+        return row[0] + " " + row[1] + " 条";
+      })
+      .join("、");
+    var regions = dayStats.regions || {};
+    var regionText = Object.keys(regions)
+      .sort(function (a, b) {
+        return regions[b] - regions[a];
+      })
+      .slice(0, 3)
+      .join("、");
+    var text = "今天收到 " + dayStats.total + " 条招标和采购公告。标签比较多的是：" + lead + "。";
+    if (regionText) text += "地区上比较多的是：" + regionText + "。";
+    if (prevStats && prevStats.total) {
+      var prevTop = (prevStats.tag_rows || tagRowsFromDict(prevStats.tags))
+        .slice(0, 3)
+        .map(function (row) {
+          return row[0];
+        });
+      var currTop = tops.map(function (row) {
+        return row[0];
+      });
+      var kept = prevTop.filter(function (name) {
+        return currTop.indexOf(name) >= 0;
+      });
+      var added = currTop.filter(function (name) {
+        return prevTop.indexOf(name) < 0;
+      });
+      if (kept.length) text += "和上一天相比，仍在前排的标签有：" + kept.join("、") + "。";
+      if (added.length) text += "今天新进入前排的标签有：" + added.join("、") + "。";
+    }
+    return text;
   }
 
   function renderBoard() {
-    var items = weekData.items || [];
-    var complete = !!(prevData && prevData.items && prevData.items.length && prevData.end < weekData.start);
-    var prevItems = complete ? prevData.items : [];
-    var construction = items.filter(function (item) {
-      return (item.business || "").indexOf("工程") >= 0;
-    }).length;
-    var procurement = items.filter(function (item) {
-      return (item.business || "").indexOf("采购") >= 0;
-    }).length;
+    var stats = weekStats || {};
+    var complete = !!(prevStats && prevStats.total && prevStats.end < stats.start);
     var finished = main.getAttribute("data-finished") === "true";
     main.innerHTML =
       '<p class="kicker">' +
@@ -964,132 +1157,151 @@
       '<div class="board-actions"><a class="primary" href="详情.html">看详情</a>' +
       '<button type="button" class="ghost" data-fullscreen>全屏看板</button></div>' +
       '<div class="kpis"><div><b>' +
-      items.length +
+      (stats.total || 0) +
       "</b><span>本周已采集</span></div><div><b>" +
-      construction +
+      (stats.construction || 0) +
       "</b><span>工程建设</span></div><div><b>" +
-      procurement +
+      (stats.procurement || 0) +
       "</b><span>政府采购</span></div><div><b>" +
-      (complete ? prevItems.length : "-") +
+      (complete ? prevStats.total : "-") +
       "</b><span>上周</span></div></div>" +
       "<section><h2>本周评语</h2><p>" +
-      esc(weekComment(items, prevItems, complete)) +
+      esc(weekCommentFromStats(stats, prevStats, complete)) +
       "</p></section>" +
       "<section><h2>数据云图</h2>" +
-      barsHtml(items) +
+      barsHtmlFromRows(stats.tags || []) +
       "</section>" +
       (complete
-        ? "<section><h2>标签对照</h2>" + continuityHtml(items, prevItems) + "</section>"
+        ? "<section><h2>标签对照</h2>" + continuityFromStats(stats, prevStats) + "</section>"
         : "") +
       "<section><h2>各地区需求个数</h2>" +
-      mapBlock(items) +
+      mapBlockFromCounts(stats.regions || {}, stats.total || 0) +
       "</section>";
     bindFullscreen();
-    bindFilters(items);
+    bindFilters();
     layoutClouds();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutClouds);
     loadMap();
   }
 
+  function startParts(base) {
+    partState = { base: base, pages: 0, next: 1, items: [], busy: false };
+    return fetchJson(base + "index.json").then(function (manifest) {
+      partState.pages = manifest.pages || 0;
+    });
+  }
+
   function renderDetail() {
-    var items = weekData.items || [];
+    var stats = weekStats || {};
+    scopeStats = stats;
     main.innerHTML =
       "<section><p class=\"kicker\">" +
-      weekData.year +
+      stats.year +
       "年第" +
-      weekData.week +
+      stats.week +
       "周</p>" +
-      mapBlock(items, false) +
-      filterPanel(items, false) +
+      mapBlockFromCounts(stats.regions || {}, stats.total || 0, false) +
+      filterPanelFromCounts(stats.total || 0, stats.regions || {}, stats.tags || [], false) +
       "</section>" +
       '<section data-list><h2>本周条目</h2><table><thead><tr><th>标题与采购或工作内容</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
     listState.box = main.querySelector("[data-list]");
     listState.body = main.querySelector("tbody");
     listState.sentinel = main.querySelector(".lazy-sentinel");
     filterState = { source: "all", region: "all", tag: "all" };
-    bindFilters(items);
-    refreshDetailFilters(items);
-    resetList(items);
+    bindFilters();
+    refreshDetailFilters();
+    resetList();
     bindLazy();
     loadMap();
   }
 
   function renderDaily() {
     var day = main.getAttribute("data-date") || "";
-    var items = (weekData.items || []).filter(function (item) {
-      return item.published_at === day;
-    });
+    var stats = dailyStats || {};
     var parts = day.split("-");
-    var prevDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    prevDate.setDate(prevDate.getDate() - 1);
-    var prevMonth = prevDate.getMonth() + 1;
-    var prevDayNum = prevDate.getDate();
-    var prevDay =
-      prevDate.getFullYear() +
-      "-" +
-      (prevMonth < 10 ? "0" : "") +
-      prevMonth +
-      "-" +
-      (prevDayNum < 10 ? "0" : "") +
-      prevDayNum;
-    var prev = (weekData.items || []).filter(function (item) {
-      return item.published_at === prevDay;
-    });
-    var featured = items.slice().sort(function (a, b) {
-      return String(b.published_at || "").localeCompare(String(a.published_at || ""));
-    }).slice(0, 12);
+    scopeStats = {
+      total: stats.total || 0,
+      regions: stats.regions || {},
+      tags: stats.tag_rows || tagRowsFromDict(stats.tags),
+      by_region: stats.by_region || {},
+    };
     main.innerHTML =
       "<section><p class=\"kicker\">" +
-      weekData.year +
+      stats.year +
       "年第" +
-      weekData.week +
+      stats.week +
       "周 · " +
       Number(parts[1]) +
       "月" +
       Number(parts[2]) +
       "日</p><h2>今日总结</h2><p>" +
-      esc(dailySummary(items, prev)) +
+      esc(dailySummaryFromStats(stats, prevDaily)) +
       "</p>" +
-      mapBlock(items, false) +
-      filterPanel(items) +
+      mapBlockFromCounts(stats.regions || {}, stats.total || 0, false) +
+      filterPanelFromCounts(stats.total || 0, stats.regions || {}, scopeStats.tags, true) +
       "</section>" +
-      "<section data-list><h2>今日值得看的需求</h2>" +
-      (featured.length ? featured.map(cardHtml).join("") : "<p>今天没有可单列的需求。</p>") +
-      "</section>" +
+      '<section data-list data-featured><h2>今日值得看的需求</h2></section>' +
       '<section data-list><h2>今日全部条目</h2><table><thead><tr><th>标题与采购或工作内容</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
     listState.box = main.querySelectorAll("[data-list]")[1];
     listState.body = main.querySelector("tbody");
     listState.sentinel = main.querySelector(".lazy-sentinel");
     filterState = { source: "all", region: "all", tag: "all" };
-    bindFilters(items);
-    refreshDetailFilters(items);
-    resetList(items);
-    bindLazy();
+    bindFilters();
+    refreshDetailFilters();
+    ensureVisible(12)
+      .then(function (visible) {
+        var box = main.querySelector("[data-featured]");
+        var featured = visible.slice(0, 12);
+        if (box) {
+          box.innerHTML =
+            "<h2>今日值得看的需求</h2>" +
+            (featured.length ? featured.map(cardHtml).join("") : "<p>今天没有可单列的需求。</p>");
+        }
+        resetList();
+        bindLazy();
+      })
+      .catch(fail);
     loadMap();
   }
 
   function loadWeekPages() {
-    var weekUrl = main.getAttribute("data-week");
-    var tagsUrl = main.getAttribute("data-tags");
-    var prevUrl = main.getAttribute("data-prev");
-    Promise.all([
-      fetchJson(weekUrl),
-      fetchJson(tagsUrl).catch(function () {
-        return { noise: [], tags: [] };
-      }),
-      prevUrl ? fetchJson(prevUrl).catch(function () { return null; }) : Promise.resolve(null),
-    ])
-      .then(function (result) {
-        weekData = result[0];
-        vocab = result[1] || vocab;
-        prevData = result[2];
-        applyTags(weekData.items || []);
-        if (prevData) applyTags(prevData.items || []);
-        if (page === "board") renderBoard();
-        else if (page === "detail") renderDetail();
-        else if (page === "daily") renderDaily();
-      })
-      .catch(fail);
+    if (page === "board") {
+      var prevUrl = main.getAttribute("data-prev-stats");
+      Promise.all([
+        fetchJson(main.getAttribute("data-stats")),
+        prevUrl ? fetchJson(prevUrl).catch(function () { return null; }) : Promise.resolve(null),
+      ])
+        .then(function (result) {
+          weekStats = result[0];
+          prevStats = result[1];
+          renderBoard();
+        })
+        .catch(fail);
+      return;
+    }
+    if (page === "detail") {
+      Promise.all([fetchJson(main.getAttribute("data-stats")), startParts(main.getAttribute("data-parts") || "")])
+        .then(function (result) {
+          weekStats = result[0];
+          renderDetail();
+        })
+        .catch(fail);
+      return;
+    }
+    if (page === "daily") {
+      var prevDailyUrl = main.getAttribute("data-prev-daily");
+      Promise.all([
+        fetchJson(main.getAttribute("data-daily")),
+        prevDailyUrl ? fetchJson(prevDailyUrl).catch(function () { return null; }) : Promise.resolve(null),
+        startParts(main.getAttribute("data-parts") || ""),
+      ])
+        .then(function (result) {
+          dailyStats = result[0];
+          prevDaily = result[1];
+          renderDaily();
+        })
+        .catch(fail);
+    }
   }
 
   var cloudTimer = 0;
