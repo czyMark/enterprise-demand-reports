@@ -69,6 +69,15 @@
   }
 
   root.addEventListener("click", function (event) {
+    var zoom = event.target.closest("[data-map-zoom]");
+    if (zoom && chart) {
+      var option = chart.getOption();
+      var current = (option.series && option.series[0] && option.series[0].zoom) || 1;
+      var next = zoom.getAttribute("data-map-zoom") === "in" ? current * 1.35 : current / 1.35;
+      next = Math.max(0.8, Math.min(8, next));
+      chart.setOption({ series: [{ zoom: next }] });
+      return;
+    }
     var button = event.target.closest("button.pick");
     if (!button) return;
     choose(button.dataset.value || "all");
@@ -115,7 +124,9 @@
           {
             type: "map",
             map: "china",
-            roam: false,
+            roam: true,
+            scaleLimit: { min: 0.8, max: 8 },
+            zoom: 1,
             selectedMode: "single",
             data: data,
             nameProperty: "name",

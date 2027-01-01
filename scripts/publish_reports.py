@@ -296,7 +296,10 @@ def css() -> str:
     .rank div:first-child span { color: #d5e6ea; }
     .region-tags { display: grid; gap: 10px; }
     .china-map-block { display: grid; gap: 10px; }
+    .china-map-wrap { position: relative; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
+    .map-zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 6px; z-index: 2; }
+    .map-zoom button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--teal); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
     .map-status { margin: 0; color: var(--muted); font-size: 13px; }
     .region-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .china-map-block .region-picks button.pick { flex-direction: row; gap: 6px; min-height: 32px; width: auto; padding: 0 12px; border-radius: 999px; font-size: 13px; }
@@ -380,7 +383,7 @@ def page(
     </nav>
   </header>
   <main {body_attrs}></main>
-  <script src="{html.escape(prefix)}demand-board.js?v=20270101d"></script>
+  <script src="{html.escape(prefix)}demand-board.js?v=20270101h"></script>
 </body>
 </html>
 """

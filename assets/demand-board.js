@@ -5,6 +5,7 @@
   var PAGE_SIZE = 40;
   var page = main.getAttribute("data-page") || "";
   var selected = "all";
+  var filterState = { source: "all", region: "all", tag: "all" };
   var weekData = null;
   var prevData = null;
   var vocab = { noise: [], tags: [] };
@@ -146,15 +147,94 @@
     return /省$|市$|自治区$|特别行政区$/.test(name || "");
   }
 
-  function mapBlock(items) {
+  function sourceNames(items) {
     var counts = regionCounts(items);
-    var extras = Object.keys(counts)
+    return Object.keys(counts)
       .filter(function (name) {
         return name && !isProvince(name);
       })
       .sort(function (a, b) {
         return counts[b] - counts[a];
       });
+  }
+
+  function ensureUiStyle() {
+    if (document.getElementById("demand-ui-style")) return;
+    var style = document.createElement("style");
+    style.id = "demand-ui-style";
+    style.textContent =
+      ".china-map-wrap{position:relative}" +
+      ".map-zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px;z-index:2}" +
+      ".map-zoom button{width:36px;height:36px;border:1px solid #e4e0d8;border-radius:10px;background:#fffdf9;color:#143f4c;font:inherit;font-size:22px;line-height:1;cursor:pointer}" +
+      ".detail-filters{display:grid;gap:0;border:1px solid #e4e0d8;border-radius:16px;overflow:hidden;background:#fff;margin-top:12px}" +
+      ".detail-filters .main-tags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f3efe8;border-bottom:1px solid #e4e0d8}" +
+      ".detail-filters .main-tags button.pick{min-height:64px;border:0;border-radius:0;background:transparent;padding:10px 8px;font-size:16px;box-shadow:none;color:inherit}" +
+      ".detail-filters .main-tags button.pick b{font-size:22px}" +
+      ".detail-filters .main-tags button.pick:hover{background:#ebe6de}" +
+      ".detail-filters .main-tags button.pick.on{background:#fff;color:#143f4c;border-bottom:3px solid #143f4c}" +
+      ".detail-filters .data-tags{padding:4px 16px 16px}" +
+      ".detail-filters .map-status{padding:12px 16px 4px}" +
+      ".detail-filters .data-tags h3{margin:0 0 10px;color:#5d6b78;font-size:13px;font-weight:600}" +
+      ".detail-filters .tag-row{display:flex;flex-wrap:wrap;gap:8px}" +
+      ".detail-filters button.tag{appearance:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid #e4e0d8;border-radius:999px;background:#fff;color:inherit;font:inherit;font-size:13px;cursor:pointer}" +
+      ".detail-filters button.tag b{font-size:14px}" +
+      ".detail-filters button.tag.on{background:#143f4c;border-color:#143f4c;color:#fff}" +
+      ".detail-filters button.tag[hidden]{display:none}";
+    document.head.appendChild(style);
+  }
+
+  function filterPanel(items) {
+    var counts = regionCounts(items);
+    var sources = sourceNames(items);
+    var tabs =
+      '<button type="button" class="pick on" data-source="all"><b>' +
+      items.length +
+      "</b><span>全部</span></button>";
+    sources.forEach(function (name) {
+      tabs +=
+        '<button type="button" class="pick" data-source="' +
+        esc(name) +
+        '"><b>' +
+        counts[name] +
+        "</b><span>" +
+        esc(name) +
+        "</span></button>";
+    });
+    var tabColumns = sources.length + 1;
+    var tags = tagCounts(items)
+      .map(function (row) {
+        return (
+          '<button type="button" class="tag" data-tag="' +
+          esc(row[0]) +
+          '"><b>' +
+          row[1] +
+          "</b><span>" +
+          esc(row[0]) +
+          "</span></button>"
+        );
+      })
+      .join("");
+    return (
+      '<div class="detail-filters" data-detail-filters>' +
+      '<div class="main-tags" style="grid-template-columns:repeat(' +
+      tabColumns +
+      ',minmax(0,1fr))">' +
+      tabs +
+      "</div>" +
+      '<p class="map-status" data-map-status>当前：全部 ' +
+      items.length +
+      "</p>" +
+      '<div class="data-tags"><h3>按标签</h3><div class="tag-row">' +
+      tags +
+      "</div></div>" +
+      "</div>"
+    );
+  }
+
+  function mapBlock(items, withPicks) {
+    ensureUiStyle();
+    var counts = regionCounts(items);
+    var extras = sourceNames(items);
     var buttons =
       '<button type="button" class="pick on" data-value="all"><b>' +
       items.length +
@@ -173,13 +253,16 @@
       '<div class="china-map-block region-tags" data-filters data-china-map data-map-mode="filter" data-geo="' +
       esc(main.getAttribute("data-geo") || "") +
       '">' +
-      '<div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>' +
-      '<div class="region-picks">' +
-      buttons +
-      "</div>" +
-      '<p class="map-status" data-map-status>当前：全部 ' +
-      items.length +
-      "</p>" +
+      '<div class="china-map-wrap"><div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>' +
+      '<div class="map-zoom"><button type="button" data-map-zoom="in" aria-label="放大">+</button><button type="button" data-map-zoom="out" aria-label="缩小">−</button></div></div>' +
+      (withPicks === false
+        ? ""
+        : '<div class="region-picks">' +
+          buttons +
+          "</div>" +
+          '<p class="map-status" data-map-status>当前：全部 ' +
+          items.length +
+          "</p>") +
       '<script type="application/json" id="region-counts">' +
       JSON.stringify(counts) +
       "</script>" +
@@ -535,6 +618,8 @@
     return (
       '<a class="card entry" data-region="' +
       esc(item.region || "") +
+      '" data-tags="' +
+      esc((item.tags || []).join("|")) +
       '" href="' +
       esc(item.url || "#") +
       '" target="_blank" rel="noreferrer"><h3>' +
@@ -547,11 +632,73 @@
     );
   }
 
+  function itemMatches(item) {
+    var region = item.region || "";
+    if (filterState.source !== "all" && region !== filterState.source) return false;
+    if (filterState.region !== "all" && region !== filterState.region) return false;
+    if (filterState.tag !== "all" && (item.tags || []).indexOf(filterState.tag) < 0) return false;
+    return true;
+  }
+
   function filteredItems(items) {
+    if (page === "detail" || page === "daily") return items.filter(itemMatches);
     if (selected === "all") return items;
     return items.filter(function (item) {
       return (item.region || "") === selected;
     });
+  }
+
+  function scopedItems(items) {
+    return items.filter(function (item) {
+      var region = item.region || "";
+      if (filterState.source !== "all" && region !== filterState.source) return false;
+      if (filterState.region !== "all" && region !== filterState.region) return false;
+      return true;
+    });
+  }
+
+  function refreshDetailFilters(items) {
+    var root = document.querySelector("[data-detail-filters]");
+    if (!root) return;
+    var scoped = scopedItems(items);
+    var counts = {};
+    tagCounts(scoped).forEach(function (row) {
+      counts[row[0]] = row[1];
+    });
+    if (filterState.tag !== "all" && !counts[filterState.tag]) filterState.tag = "all";
+    root.querySelectorAll(".main-tags button.pick").forEach(function (node) {
+      node.classList.toggle("on", (node.getAttribute("data-source") || "all") === filterState.source);
+    });
+    root.querySelectorAll("button.tag").forEach(function (node) {
+      var name = node.getAttribute("data-tag") || "";
+      var count = counts[name] || 0;
+      var num = node.querySelector("b");
+      if (num) num.textContent = String(count);
+      node.hidden = count === 0;
+      node.classList.toggle("on", filterState.tag === name);
+    });
+    var tagRow = root.querySelector(".tag-row");
+    if (tagRow) {
+      [].slice
+        .call(tagRow.querySelectorAll("button.tag"))
+        .sort(function (a, b) {
+          var left = counts[a.getAttribute("data-tag") || ""] || 0;
+          var right = counts[b.getAttribute("data-tag") || ""] || 0;
+          return right - left || (a.getAttribute("data-tag") || "").localeCompare(b.getAttribute("data-tag") || "", "zh");
+        })
+        .forEach(function (node) {
+          tagRow.appendChild(node);
+        });
+    }
+    var status = root.querySelector("[data-map-status]");
+    if (!status) return;
+    if (filterState.region !== "all") {
+      status.textContent = "当前：" + filterState.region + " " + scoped.length;
+    } else if (filterState.source !== "all") {
+      status.textContent = "当前：" + filterState.source + " " + scoped.length;
+    } else {
+      status.textContent = "当前：全部 " + scoped.length;
+    }
   }
 
   function renderMore() {
@@ -601,15 +748,65 @@
     observer.observe(listState.sentinel);
   }
 
+  function applyListFilter(items) {
+    if (listState.body) resetList(items);
+    document.querySelectorAll("a.card.entry").forEach(function (node) {
+      var region = node.getAttribute("data-region") || "";
+      var tags = node.getAttribute("data-tags") || "";
+      var hide = false;
+      if (page === "detail" || page === "daily") {
+        if (filterState.source !== "all" && region !== filterState.source) hide = true;
+        if (filterState.region !== "all" && region !== filterState.region) hide = true;
+        if (filterState.tag !== "all" && ("|" + tags + "|").indexOf("|" + filterState.tag + "|") < 0) hide = true;
+      } else if (selected !== "all" && region !== selected) {
+        hide = true;
+      }
+      node.hidden = hide;
+    });
+  }
+
   function bindFilters(items) {
     window.selectDemandRegion = function (value) {
-      selected = value || "all";
+      value = value || "all";
+      selected = value;
+      if (page === "detail" || page === "daily") {
+        if (value === "all" || sourceNames(items).indexOf(value) >= 0) {
+          filterState.source = value;
+          filterState.region = "all";
+        } else {
+          filterState.region = value;
+        }
+        refreshDetailFilters(items);
+        if (window.paintChinaMap) {
+          window.paintChinaMap(filterState.region !== "all" ? filterState.region : filterState.source);
+        }
+        applyListFilter(items);
+        return;
+      }
       if (window.paintChinaMap) window.paintChinaMap(selected);
-      if (listState.body) resetList(items);
-      document.querySelectorAll("a.card.entry").forEach(function (node) {
-        node.hidden = selected !== "all" && node.getAttribute("data-region") !== selected;
-      });
+      applyListFilter(items);
     };
+    var panel = document.querySelector("[data-detail-filters]");
+    if (!panel) return;
+    panel.addEventListener("click", function (event) {
+      var tab = event.target.closest("button.pick");
+      if (tab) {
+        filterState.source = tab.getAttribute("data-source") || "all";
+        filterState.region = "all";
+        filterState.tag = "all";
+        selected = filterState.source;
+        refreshDetailFilters(items);
+        if (window.paintChinaMap) window.paintChinaMap(filterState.source);
+        applyListFilter(items);
+        return;
+      }
+      var tag = event.target.closest("button.tag");
+      if (!tag || tag.hidden) return;
+      var name = tag.getAttribute("data-tag") || "all";
+      filterState.tag = filterState.tag === name ? "all" : name;
+      refreshDetailFilters(items);
+      applyListFilter(items);
+    });
   }
 
   function loadMap() {
@@ -618,7 +815,7 @@
     first.src = assets + "echarts.min.js";
     first.onload = function () {
       var second = document.createElement("script");
-      second.src = assets + "china-map.js";
+      second.src = assets + "china-map.js?v=20270101h";
       document.body.appendChild(second);
     };
     document.body.appendChild(first);
@@ -754,13 +951,16 @@
       "年第" +
       weekData.week +
       "周</p>" +
-      mapBlock(items) +
+      mapBlock(items, false) +
+      filterPanel(items) +
       "</section>" +
       '<section data-list><h2>本周条目</h2><table><thead><tr><th>标题与采购或工作内容</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
     listState.box = main.querySelector("[data-list]");
     listState.body = main.querySelector("tbody");
     listState.sentinel = main.querySelector(".lazy-sentinel");
+    filterState = { source: "all", region: "all", tag: "all" };
     bindFilters(items);
+    refreshDetailFilters(items);
     resetList(items);
     bindLazy();
     loadMap();
@@ -802,7 +1002,8 @@
       "日</p><h2>今日总结</h2><p>" +
       esc(dailySummary(items, prev)) +
       "</p>" +
-      mapBlock(items) +
+      mapBlock(items, false) +
+      filterPanel(items) +
       "</section>" +
       "<section data-list><h2>今日值得看的需求</h2>" +
       (featured.length ? featured.map(cardHtml).join("") : "<p>今天没有可单列的需求。</p>") +
@@ -811,7 +1012,9 @@
     listState.box = main.querySelectorAll("[data-list]")[1];
     listState.body = main.querySelector("tbody");
     listState.sentinel = main.querySelector(".lazy-sentinel");
+    filterState = { source: "all", region: "all", tag: "all" };
     bindFilters(items);
+    refreshDetailFilters(items);
     resetList(items);
     bindLazy();
     loadMap();
