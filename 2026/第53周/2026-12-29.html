@@ -37,9 +37,7 @@
     .rank span { display: block; margin-top: 6px; line-height: 1.45; }
     .rank div:first-child { background: #143f4c; color: #fff; }
     .rank div:first-child span { color: #d5e6ea; }
-    .region-tags { display: grid; gap: 12px; }
-    .region-tags .all-tag { display: grid; }
-    .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    .region-tags { display: grid; gap: 10px; }
     .china-map-block { display: grid; gap: 10px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); font-size: 13px; }
@@ -53,9 +51,9 @@
     .entry[hidden] { display: none; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
-    th:nth-child(1), td:nth-child(1) { width: 62%; }
-    th:nth-child(2), td:nth-child(2) { width: 16%; }
-    th:nth-child(3), td:nth-child(3) { width: 12%; }
+    th:nth-child(1), td:nth-child(1) { width: 54%; }
+    th:nth-child(2), td:nth-child(2) { width: 14%; }
+    th:nth-child(3), td:nth-child(3) { width: 22%; }
     th:nth-child(4), td:nth-child(4) { width: 10%; }
     table.history th:nth-child(1), table.history td:nth-child(1) { width: 24%; }
     table.history th:nth-child(2), table.history td:nth-child(2) { width: 36%; }
@@ -71,8 +69,10 @@
     a.card p { margin: 0 0 8px; line-height: 1.7; }
     td .work, .work { margin: 8px 0 0; line-height: 1.75; color: var(--ink); }
     .go { color: var(--teal-2); font-size: 13px; }
-    .pending { color: #8a5a00; }
     .pill { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; font-size: 12px; }
+    .item-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .item-tags span { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; color: var(--teal); font-size: 12px; }
+    .lazy-sentinel { height: 1px; }
     @media (max-width: 860px) {
       header { flex-direction: column; align-items: flex-start; padding: 18px 16px; }
       body.board main, main { padding: 16px; }
@@ -89,7 +89,6 @@
   <header>
     <div>
       <h1>国内企业热门需求</h1>
-      
     </div>
     <nav>
       <a href="https://czymark.github.io/demand-nav/">导航</a>
@@ -97,91 +96,7 @@
       <a href="index.html">本周看板</a>
     </nav>
   </header>
-  <main>
-    <section>
-      <p class="kicker">2026年第53周 · 12月29日</p>
-      <h2>今日总结</h2>
-      <p>今天没有收到带日期、并且能看到正文的公开需求公告。</p>
-      
-    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="filter" data-geo="../../assets/china.json">
-      <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
-      <div class="region-picks"><button type="button" class="pick on" data-value="all"><b>0</b><span>全部</span></button></div>
-      <p class="map-status" data-map-status>当前：全部 0</p>
-      <script type="application/json" id="region-counts">{}</script>
-    </div>
-    
-    </section>
-    <section data-list>
-      <h2>今日值得看的需求</h2>
-      <p>今天没有可单列的需求。</p>
-    </section>
-    <section data-list>
-      <h2>今日全部条目</h2>
-      <p>今天没有收到带日期的公开需求。</p>
-    </section>
-    </main>
-  <script>
-    (function () {
-      var full = document.querySelector("[data-fullscreen]");
-      if (full) {
-        full.addEventListener("click", function () {
-          var node = document.documentElement;
-          if (!document.fullscreenElement) {
-            if (node.requestFullscreen) node.requestFullscreen();
-          } else if (document.exitFullscreen) {
-            document.exitFullscreen();
-          }
-        });
-      }
-      var root = document.querySelector("[data-filters]");
-      if (!root) return;
-      var selected = "all";
-      function match(el) {
-        if (selected === "all") return true;
-        return el.dataset.region === selected;
-      }
-      function paint() {
-        root.querySelectorAll("button.pick").forEach(function (node) {
-          node.classList.toggle("on", node.dataset.value === selected);
-        });
-        if (window.paintChinaMap) window.paintChinaMap(selected);
-      }
-      function apply() {
-        document.querySelectorAll(".entry").forEach(function (el) {
-          el.hidden = !match(el);
-        });
-        document.querySelectorAll("[data-list]").forEach(function (box) {
-          var shown = box.querySelector(".entry:not([hidden])");
-          var note = box.querySelector(".empty-filter");
-          if (!shown && box.querySelector(".entry")) {
-            if (!note) {
-              note = document.createElement("p");
-              note.className = "note empty-filter";
-              note.textContent = "这个条件下没有条目。";
-              box.appendChild(note);
-            }
-            note.hidden = false;
-          } else if (note) {
-            note.hidden = true;
-          }
-        });
-        paint();
-      }
-      window.selectDemandRegion = function (value) {
-        selected = value || "all";
-        apply();
-      };
-      root.addEventListener("click", function (event) {
-        var button = event.target.closest("button.pick");
-        if (!button) return;
-        if (root.hasAttribute("data-china-map")) return;
-        selected = button.dataset.value || "all";
-        apply();
-      });
-      apply();
-    })();
-  </script>
-  <script src="../../assets/echarts.min.js"></script>
-  <script src="../../assets/china-map.js"></script>
+  <main data-page="daily" data-date="2026-12-29" data-week="../../data/weeks/2026-W53.json" data-tags="../../data/tags.json" data-geo="../../assets/china.json" data-assets="../../assets/"></main>
+  <script src="../../assets/demand-board.js"></script>
 </body>
 </html>

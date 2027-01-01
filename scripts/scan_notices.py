@@ -79,8 +79,11 @@ DROP_WORDS = (
     "答疑",
     "澄清",
     "变更公告",
+    "变更文件",
+    "【已变更】",
     "更正公告",
     "更正事项",
+    "更正及延期",
     "合同公告",
     "终止公告",
     "废标",
@@ -216,9 +219,9 @@ def keep_notice(item: dict) -> bool:
     blob = f"{title} {info}"
     if any(word in blob for word in DROP_WORDS):
         return False
-    if info and info not in KEEP_TYPES and "公告" not in info:
-        return False
-    if any(word in blob for word in KEEP_WORDS) or info in KEEP_TYPES:
+    if info in KEEP_TYPES:
+        return True
+    if "招标公告" in title or "采购公告" in title:
         return True
     return False
 

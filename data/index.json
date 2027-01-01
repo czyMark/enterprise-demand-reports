@@ -1,0 +1,19 @@
+{
+  "title": "国内企业热门需求",
+  "today": "2026-12-31",
+  "scanned_at": "2026-12-31 22:02:22",
+  "latest_daily": "2026/第53周/2026-12-31.html",
+  "latest_board": "2026/第53周/index.html",
+  "weeks": [
+    {
+      "year": 2026,
+      "week": 53,
+      "start": "2026-12-28",
+      "end": "2027-01-03",
+      "count": 2908,
+      "status": "本周进行中",
+      "href": "2026/第53周/index.html",
+      "file": "data/weeks/2026-W53.json"
+    }
+  ]
+}

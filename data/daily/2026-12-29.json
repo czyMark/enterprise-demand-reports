@@ -4,7 +4,8 @@
   "week": 53,
   "scanned_at": "2026-12-31 22:02:22",
   "total": 0,
-  "categories": {},
+  "tags": {},
   "regions": {},
-  "business": {}
+  "business": {},
+  "week_file": "../weeks/2026-W53.json"
 }

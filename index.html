@@ -37,9 +37,7 @@
     .rank span { display: block; margin-top: 6px; line-height: 1.45; }
     .rank div:first-child { background: #143f4c; color: #fff; }
     .rank div:first-child span { color: #d5e6ea; }
-    .region-tags { display: grid; gap: 12px; }
-    .region-tags .all-tag { display: grid; }
-    .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    .region-tags { display: grid; gap: 10px; }
     .china-map-block { display: grid; gap: 10px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); font-size: 13px; }
@@ -53,9 +51,9 @@
     .entry[hidden] { display: none; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
-    th:nth-child(1), td:nth-child(1) { width: 62%; }
-    th:nth-child(2), td:nth-child(2) { width: 16%; }
-    th:nth-child(3), td:nth-child(3) { width: 12%; }
+    th:nth-child(1), td:nth-child(1) { width: 54%; }
+    th:nth-child(2), td:nth-child(2) { width: 14%; }
+    th:nth-child(3), td:nth-child(3) { width: 22%; }
     th:nth-child(4), td:nth-child(4) { width: 10%; }
     table.history th:nth-child(1), table.history td:nth-child(1) { width: 24%; }
     table.history th:nth-child(2), table.history td:nth-child(2) { width: 36%; }
@@ -71,8 +69,10 @@
     a.card p { margin: 0 0 8px; line-height: 1.7; }
     td .work, .work { margin: 8px 0 0; line-height: 1.75; color: var(--ink); }
     .go { color: var(--teal-2); font-size: 13px; }
-    .pending { color: #8a5a00; }
     .pill { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; font-size: 12px; }
+    .item-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .item-tags span { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; color: var(--teal); font-size: 12px; }
+    .lazy-sentinel { height: 1px; }
     @media (max-width: 860px) {
       header { flex-direction: column; align-items: flex-start; padding: 18px 16px; }
       body.board main, main { padding: 16px; }
@@ -89,7 +89,6 @@
   <header>
     <div>
       <h1>国内企业热门需求</h1>
-      
     </div>
     <nav>
       <a href="https://czymark.github.io/demand-nav/">导航</a>
@@ -97,84 +96,7 @@
       
     </nav>
   </header>
-  <main>
-    <section>
-      <p class="kicker">本周</p>
-      <h2>2026年第53周</h2>
-      <div class="board-actions">
-        <a class="primary" href="2026/第53周/index.html">打开本周看板</a>
-        <a class="primary" href="2026/第53周/2026-12-31.html">今日日报 2026-12-31</a>
-      </div>
-    </section>
-    <section>
-      <h2>历史看板</h2>
-      <table class="history">
-        <tr><th>年周</th><th>日期</th><th>需求条数</th><th>状态</th></tr>
-        <tr><td><a href="2026/第53周/index.html">2026年第53周</a></td><td>2026-12-28 至 2027-01-03</td><td>2915</td><td>本周进行中</td></tr>
-      </table>
-    </section>
-    </main>
-  <script>
-    (function () {
-      var full = document.querySelector("[data-fullscreen]");
-      if (full) {
-        full.addEventListener("click", function () {
-          var node = document.documentElement;
-          if (!document.fullscreenElement) {
-            if (node.requestFullscreen) node.requestFullscreen();
-          } else if (document.exitFullscreen) {
-            document.exitFullscreen();
-          }
-        });
-      }
-      var root = document.querySelector("[data-filters]");
-      if (!root) return;
-      var selected = "all";
-      function match(el) {
-        if (selected === "all") return true;
-        return el.dataset.region === selected;
-      }
-      function paint() {
-        root.querySelectorAll("button.pick").forEach(function (node) {
-          node.classList.toggle("on", node.dataset.value === selected);
-        });
-        if (window.paintChinaMap) window.paintChinaMap(selected);
-      }
-      function apply() {
-        document.querySelectorAll(".entry").forEach(function (el) {
-          el.hidden = !match(el);
-        });
-        document.querySelectorAll("[data-list]").forEach(function (box) {
-          var shown = box.querySelector(".entry:not([hidden])");
-          var note = box.querySelector(".empty-filter");
-          if (!shown && box.querySelector(".entry")) {
-            if (!note) {
-              note = document.createElement("p");
-              note.className = "note empty-filter";
-              note.textContent = "这个条件下没有条目。";
-              box.appendChild(note);
-            }
-            note.hidden = false;
-          } else if (note) {
-            note.hidden = true;
-          }
-        });
-        paint();
-      }
-      window.selectDemandRegion = function (value) {
-        selected = value || "all";
-        apply();
-      };
-      root.addEventListener("click", function (event) {
-        var button = event.target.closest("button.pick");
-        if (!button) return;
-        if (root.hasAttribute("data-china-map")) return;
-        selected = button.dataset.value || "all";
-        apply();
-      });
-      apply();
-    })();
-  </script>
-  
+  <main data-page="home" data-index="data/index.json" data-today="2026-12-31"></main>
+  <script src="assets/demand-board.js"></script>
 </body>
 </html>

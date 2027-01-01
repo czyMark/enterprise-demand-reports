@@ -37,9 +37,7 @@
     .rank span { display: block; margin-top: 6px; line-height: 1.45; }
     .rank div:first-child { background: #143f4c; color: #fff; }
     .rank div:first-child span { color: #d5e6ea; }
-    .region-tags { display: grid; gap: 12px; }
-    .region-tags .all-tag { display: grid; }
-    .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+    .region-tags { display: grid; gap: 10px; }
     .china-map-block { display: grid; gap: 10px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
     .map-status { margin: 0; color: var(--muted); font-size: 13px; }
@@ -53,9 +51,9 @@
     .entry[hidden] { display: none; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
-    th:nth-child(1), td:nth-child(1) { width: 62%; }
-    th:nth-child(2), td:nth-child(2) { width: 16%; }
-    th:nth-child(3), td:nth-child(3) { width: 12%; }
+    th:nth-child(1), td:nth-child(1) { width: 54%; }
+    th:nth-child(2), td:nth-child(2) { width: 14%; }
+    th:nth-child(3), td:nth-child(3) { width: 22%; }
     th:nth-child(4), td:nth-child(4) { width: 10%; }
     table.history th:nth-child(1), table.history td:nth-child(1) { width: 24%; }
     table.history th:nth-child(2), table.history td:nth-child(2) { width: 36%; }
@@ -71,8 +69,10 @@
     a.card p { margin: 0 0 8px; line-height: 1.7; }
     td .work, .work { margin: 8px 0 0; line-height: 1.75; color: var(--ink); }
     .go { color: var(--teal-2); font-size: 13px; }
-    .pending { color: #8a5a00; }
     .pill { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; font-size: 12px; }
+    .item-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .item-tags span { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #f3efe8; color: var(--teal); font-size: 12px; }
+    .lazy-sentinel { height: 1px; }
     @media (max-width: 860px) {
       header { flex-direction: column; align-items: flex-start; padding: 18px 16px; }
       body.board main, main { padding: 16px; }
@@ -89,7 +89,6 @@
   <header>
     <div>
       <h1>国内企业热门需求</h1>
-      
     </div>
     <nav>
       <a href="https://czymark.github.io/demand-nav/">导航</a>
@@ -97,110 +96,7 @@
       
     </nav>
   </header>
-  <main>
-    <p class="kicker">本周进行中</p>
-    <div class="board-actions">
-      <a class="primary" href="详情.html">看详情</a>
-      <button type="button" class="ghost" data-fullscreen>全屏看板</button>
-    </div>
-    
-    <div class="kpis">
-      <div><b>2915</b><span>本周已采集</span></div>
-      <div><b>1374</b><span>工程建设</span></div>
-      <div><b>1541</b><span>政府采购</span></div>
-      <div><b>-</b><span>上周</span></div>
-    </div>
-    <div class="board-grid">
-      <section>
-        <h2>当前采集到的需求方向</h2>
-        <div class="bars"><div class="bar-row"><span>其他</span><div class="bar"><i style="width:100%"></i></div><span>511　17.5%</span></div><div class="bar-row"><span>市政与交通</span><div class="bar"><i style="width:79%"></i></div><span>404　13.9%</span></div><div class="bar-row"><span>医疗与康养</span><div class="bar"><i style="width:78%"></i></div><span>397　13.6%</span></div><div class="bar-row"><span>设备与货物</span><div class="bar"><i style="width:56%"></i></div><span>287　9.8%</span></div><div class="bar-row"><span>教育与培训</span><div class="bar"><i style="width:50%"></i></div><span>253　8.7%</span></div><div class="bar-row"><span>水利与环保</span><div class="bar"><i style="width:48%"></i></div><span>245　8.4%</span></div><div class="bar-row"><span>信息化与软件</span><div class="bar"><i style="width:44%"></i></div><span>223　7.7%</span></div><div class="bar-row"><span>房建与园区</span><div class="bar"><i style="width:37%"></i></div><span>188　6.4%</span></div><div class="bar-row"><span>勘察设计与咨询</span><div class="bar"><i style="width:35%"></i></div><span>181　6.2%</span></div><div class="bar-row"><span>物业后勤与服务</span><div class="bar"><i style="width:30%"></i></div><span>154　5.3%</span></div><div class="bar-row"><span>能源与电力</span><div class="bar"><i style="width:14%"></i></div><span>72　2.5%</span></div></div>
-      </section>
-      <section>
-        <h2>热门方向</h2>
-        <div class="rank"><div><b>511</b><span>第1　其他</span><span>17.5%</span></div><div><b>404</b><span>第2　市政与交通</span><span>13.9%</span></div><div><b>397</b><span>第3　医疗与康养</span><span>13.6%</span></div></div>
-        <h2>是否继续上一周的需求热度</h2>
-        <p>上周还没有完整存档。</p>
-      </section>
-    </div>
-    <section>
-      <h2>方向热度对照</h2>
-      <p class="note">上周还没有完整存档。</p>
-    </section>
-    
-    <section>
-      <h2>各地区需求个数</h2>
-      
-    <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="filter" data-geo="../../assets/china.json">
-      <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
-      <div class="region-picks"><button type="button" class="pick on" data-value="all"><b>2915</b><span>全部</span></button><button type="button" class="pick" data-value="央企招投标"><b>719</b><span>央企招投标</span></button><button type="button" class="pick" data-value="新疆建设兵团"><b>19</b><span>新疆建设兵团</span></button></div>
-      <p class="map-status" data-map-status>当前：全部 2915</p>
-      <script type="application/json" id="region-counts">{"新疆建设兵团": 19, "新疆维吾尔自治区": 180, "青海省": 63, "甘肃省": 56, "西藏自治区": 45, "云南省": 99, "贵州省": 167, "四川省": 473, "重庆市": 103, "广西壮族自治区": 104, "广东省": 277, "湖南省": 2, "湖北省": 7, "河南省": 51, "山东省": 26, "江西省": 212, "福建省": 44, "安徽省": 14, "浙江省": 21, "江苏省": 18, "上海市": 43, "黑龙江省": 18, "吉林省": 8, "辽宁省": 18, "内蒙古自治区": 7, "山西省": 12, "河北省": 37, "天津市": 10, "北京": 34, "央企招投标": 719, "陕西省": 27, "海南省": 1}</script>
-    </div>
-    
-    </section>
-    </main>
-  <script>
-    (function () {
-      var full = document.querySelector("[data-fullscreen]");
-      if (full) {
-        full.addEventListener("click", function () {
-          var node = document.documentElement;
-          if (!document.fullscreenElement) {
-            if (node.requestFullscreen) node.requestFullscreen();
-          } else if (document.exitFullscreen) {
-            document.exitFullscreen();
-          }
-        });
-      }
-      var root = document.querySelector("[data-filters]");
-      if (!root) return;
-      var selected = "all";
-      function match(el) {
-        if (selected === "all") return true;
-        return el.dataset.region === selected;
-      }
-      function paint() {
-        root.querySelectorAll("button.pick").forEach(function (node) {
-          node.classList.toggle("on", node.dataset.value === selected);
-        });
-        if (window.paintChinaMap) window.paintChinaMap(selected);
-      }
-      function apply() {
-        document.querySelectorAll(".entry").forEach(function (el) {
-          el.hidden = !match(el);
-        });
-        document.querySelectorAll("[data-list]").forEach(function (box) {
-          var shown = box.querySelector(".entry:not([hidden])");
-          var note = box.querySelector(".empty-filter");
-          if (!shown && box.querySelector(".entry")) {
-            if (!note) {
-              note = document.createElement("p");
-              note.className = "note empty-filter";
-              note.textContent = "这个条件下没有条目。";
-              box.appendChild(note);
-            }
-            note.hidden = false;
-          } else if (note) {
-            note.hidden = true;
-          }
-        });
-        paint();
-      }
-      window.selectDemandRegion = function (value) {
-        selected = value || "all";
-        apply();
-      };
-      root.addEventListener("click", function (event) {
-        var button = event.target.closest("button.pick");
-        if (!button) return;
-        if (root.hasAttribute("data-china-map")) return;
-        selected = button.dataset.value || "all";
-        apply();
-      });
-      apply();
-    })();
-  </script>
-  <script src="../../assets/echarts.min.js"></script>
-  <script src="../../assets/china-map.js"></script>
+  <main data-page="board" data-finished="false" data-week="../../data/weeks/2026-W53.json" data-prev="../../data/weeks/2026-W52.json" data-tags="../../data/tags.json" data-geo="../../assets/china.json" data-assets="../../assets/"></main>
+  <script src="../../assets/demand-board.js"></script>
 </body>
 </html>
