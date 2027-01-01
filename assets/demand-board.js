@@ -557,6 +557,23 @@
       "</table></section>";
   }
 
+  function weekComment(items, prevItems, complete) {
+    if (!items.length) return "本周还没有可统计的招标和采购公告。";
+    var tops = tagCounts(items).slice(0, 3);
+    var text = "本周收到 " + items.length + " 条招标和采购公告。";
+    if (tops.length) {
+      text +=
+        "出现较多的是" +
+        tops
+          .map(function (row) {
+            return row[0] + " " + row[1];
+          })
+          .join("、") +
+        "。";
+    }
+    return text + heatConclusion(items, prevItems, complete);
+  }
+
   function renderBoard() {
     var items = weekData.items || [];
     var complete = !!(prevData && prevData.items && prevData.items.length && prevData.end < weekData.start);
@@ -583,13 +600,12 @@
       "</b><span>政府采购</span></div><div><b>" +
       (complete ? prevItems.length : "-") +
       "</b><span>上周</span></div></div>" +
-      '<div class="board-grid"><section><h2>标签统计</h2>' +
+      "<section><h2>本周评语</h2><p>" +
+      esc(weekComment(items, prevItems, complete)) +
+      "</p></section>" +
+      "<section><h2>数据云图</h2>" +
       barsHtml(items) +
-      "</section><section><h2>热门标签</h2>" +
-      hotHtml(items) +
-      "<h2>是否继续上一周的需求热度</h2><p>" +
-      esc(heatConclusion(items, prevItems, complete)) +
-      "</p></section></div>" +
+      "</section>" +
       "<section><h2>标签对照</h2>" +
       (complete ? continuityHtml(items, prevItems) : '<p class="note">上周还没有完整存档。</p>') +
       "</section>" +
