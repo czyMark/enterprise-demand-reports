@@ -192,20 +192,24 @@
     if (!rows.length) return "<p>这一周还没有可统计的标签。</p>";
     var top = rows[0][1] || 1;
     return (
-      '<div class="bars">' +
+      '<div class="cloud" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;min-height:280px;padding:8px 4px 4px">' +
       rows
-        .map(function (row) {
-          var width = Math.max(4, Math.round((row[1] / top) * 100));
+        .map(function (row, index) {
+          var ratio = Math.pow(row[1] / top, 0.55);
+          var size = Math.round(14 + ratio * 30);
+          var color = index < 3 ? "#143f4c" : index < 12 ? "#1f6a78" : "#3e5d66";
           return (
-            '<div class="bar-row"><span>' +
-            esc(row[0]) +
-            '</span><div class="bar"><i style="width:' +
-            width +
-            '%"></i></div><span>' +
+            '<span class="cloud-word" title="' +
             row[1] +
-            "　" +
-            pct(row[1], items.length) +
-            "</span></div>"
+            '" style="display:inline-flex;align-items:baseline;line-height:1.1;font-weight:700;font-size:' +
+            size +
+            "px;color:" +
+            color +
+            '">' +
+            esc(row[0]) +
+            '<small style="margin-left:4px;font-size:.42em;font-weight:600;opacity:.72">' +
+            row[1] +
+            "</small></span>"
           );
         })
         .join("") +
