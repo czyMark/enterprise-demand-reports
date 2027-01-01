@@ -380,7 +380,7 @@ def page(
     </nav>
   </header>
   <main {body_attrs}></main>
-  <script src="{html.escape(prefix)}demand-board.js?v=20270101c"></script>
+  <script src="{html.escape(prefix)}demand-board.js?v=20270101d"></script>
 </body>
 </html>
 """

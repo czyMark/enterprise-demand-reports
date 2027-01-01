@@ -733,9 +733,9 @@
       "<section><h2>数据云图</h2>" +
       barsHtml(items) +
       "</section>" +
-      "<section><h2>标签对照</h2>" +
-      (complete ? continuityHtml(items, prevItems) : '<p class="note">上周还没有完整存档。</p>') +
-      "</section>" +
+      (complete
+        ? "<section><h2>标签对照</h2>" + continuityHtml(items, prevItems) + "</section>"
+        : "") +
       "<section><h2>各地区需求个数</h2>" +
       mapBlock(items) +
       "</section>";
