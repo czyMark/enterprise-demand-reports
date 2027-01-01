@@ -40,14 +40,12 @@
     .region-tags { display: grid; gap: 12px; }
     .region-tags .all-tag { display: grid; }
     .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-    .china-map-block { display: grid; gap: 12px; }
+    .china-map-block { display: grid; gap: 10px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
-    .map-status { margin: 0; color: var(--muted); }
-    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
-    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
-    .china-map-block .all-tag button.pick b { font-size: 18px; }
-    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
-    .china-map-block .sub-tags button.pick b { font-size: 22px; }
+    .map-status { margin: 0; color: var(--muted); font-size: 13px; }
+    .region-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .china-map-block .region-picks button.pick { flex-direction: row; gap: 6px; min-height: 32px; width: auto; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+    .china-map-block .region-picks button.pick b { font-size: 14px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }

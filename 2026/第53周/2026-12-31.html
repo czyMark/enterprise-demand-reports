@@ -40,14 +40,12 @@
     .region-tags { display: grid; gap: 12px; }
     .region-tags .all-tag { display: grid; }
     .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-    .china-map-block { display: grid; gap: 12px; }
+    .china-map-block { display: grid; gap: 10px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
-    .map-status { margin: 0; color: var(--muted); }
-    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
-    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
-    .china-map-block .all-tag button.pick b { font-size: 18px; }
-    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
-    .china-map-block .sub-tags button.pick b { font-size: 22px; }
+    .map-status { margin: 0; color: var(--muted); font-size: 13px; }
+    .region-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .china-map-block .region-picks button.pick { flex-direction: row; gap: 6px; min-height: 32px; width: auto; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+    .china-map-block .region-picks button.pick b { font-size: 14px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -91,7 +89,7 @@
   <header>
     <div>
       <h1>国内企业热门需求</h1>
-      <p>星期四　本周 2026-12-28 至 2027-01-03　扫描时间 2026-12-31 22:02:22</p>
+      
     </div>
     <nav>
       <a href="https://czymark.github.io/demand-nav/">导航</a>
@@ -106,10 +104,9 @@
       <p>今天收到 1671 条公开需求。方向上比较集中的是：其他 352 条、设备与货物 233 条、市政与交通 206 条。地区上比较多的是：央企招投标、江西省、四川省。和上一天相比，仍在前排的方向有：市政与交通、其他。今天新进入前排的方向有：设备与货物。把每天的方向连着看，可以看出需求可能往哪些方向走。</p>
       
     <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="filter" data-geo="../../assets/china.json">
-      <div class="all-tag"><button type="button" class="pick on" data-value="all"><b>1671</b><span>全部</span></button></div>
       <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
+      <div class="region-picks"><button type="button" class="pick on" data-value="all"><b>1671</b><span>全部</span></button><button type="button" class="pick" data-value="央企招投标"><b>719</b><span>央企招投标</span></button><button type="button" class="pick" data-value="新疆建设兵团"><b>5</b><span>新疆建设兵团</span></button></div>
       <p class="map-status" data-map-status>当前：全部 1671</p>
-      <div class="sub-tags"><button type="button" class="pick" data-value="央企招投标"><b>719</b><span>央企招投标</span></button><button type="button" class="pick" data-value="新疆建设兵团"><b>5</b><span>新疆建设兵团</span></button></div>
       <script type="application/json" id="region-counts">{"新疆建设兵团": 5, "新疆维吾尔自治区": 12, "青海省": 7, "甘肃省": 12, "西藏自治区": 6, "云南省": 15, "贵州省": 39, "四川省": 124, "重庆市": 33, "广西壮族自治区": 16, "广东省": 101, "湖南省": 2, "湖北省": 7, "河南省": 51, "山东省": 26, "江西省": 212, "福建省": 44, "安徽省": 14, "浙江省": 21, "江苏省": 18, "上海市": 43, "黑龙江省": 18, "吉林省": 8, "辽宁省": 18, "内蒙古自治区": 7, "山西省": 12, "河北省": 37, "天津市": 10, "北京": 34, "央企招投标": 719}</script>
     </div>
     

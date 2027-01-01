@@ -190,14 +190,12 @@ def css() -> str:
     .region-tags { display: grid; gap: 12px; }
     .region-tags .all-tag { display: grid; }
     .region-tags .sub-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-    .china-map-block { display: grid; gap: 12px; }
+    .china-map-block { display: grid; gap: 10px; }
     .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
-    .map-status { margin: 0; color: var(--muted); }
-    .china-map-block .all-tag { display: flex; justify-content: flex-start; }
-    .china-map-block .all-tag button.pick { flex-direction: row; gap: 8px; min-height: 40px; width: auto; padding: 0 16px; border-radius: 999px; font-size: 15px; }
-    .china-map-block .all-tag button.pick b { font-size: 18px; }
-    .china-map-block .sub-tags button.pick { min-height: 56px; font-size: 16px; padding: 10px 12px; }
-    .china-map-block .sub-tags button.pick b { font-size: 22px; }
+    .map-status { margin: 0; color: var(--muted); font-size: 13px; }
+    .region-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .china-map-block .region-picks button.pick { flex-direction: row; gap: 6px; min-height: 32px; width: auto; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+    .china-map-block .region-picks button.pick b { font-size: 14px; }
     button.pick { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px; cursor: pointer; color: inherit; font: inherit; font-size: 22px; }
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
@@ -446,18 +444,14 @@ def stats_block(
 ) -> str:
     counts = Counter(item.get("region") or "未写地区" for item in items)
     extras = [(name, count) for name, count in counts.most_common() if name and not map_region_name(name)]
-    extra_html = ""
-    if extras:
-        buttons = "".join(pick_button(name, count, name) for name, count in extras)
-        extra_html = f'<div class="sub-tags">{buttons}</div>'
+    extra_buttons = "".join(pick_button(name, count, name) for name, count in extras)
     payload = json.dumps(dict(counts), ensure_ascii=False)
     detail_attr = f' data-detail-href="{html.escape(detail_href, quote=True)}"' if detail_href else ""
     return f"""
     <div class="china-map-block region-tags" data-filters data-china-map data-map-mode="{html.escape(mode, quote=True)}" data-geo="{html.escape(geo_href, quote=True)}"{detail_attr}>
-      <div class="all-tag">{pick_button("all", len(items), "全部", True)}</div>
       <div class="china-map" role="img" aria-label="中国地图，颜色表示各地区需求个数"></div>
+      <div class="region-picks">{pick_button("all", len(items), "全部", True)}{extra_buttons}</div>
       <p class="map-status" data-map-status>当前：全部 {len(items)}</p>
-      {extra_html}
       <script type="application/json" id="region-counts">{payload}</script>
     </div>
     """
@@ -513,10 +507,7 @@ def write_daily(day: date, items: list[dict], scanned_at: str) -> Path:
     prev_items = [item for item in items if item["published_date"] == day - timedelta(days=1)]
     start, end = week_range(year, week)
     title = f"{year}年第{week}周 · {day.month}月{day.day}日需求日报"
-    subtitle = (
-        f"星期{WEEKDAYS[day.weekday()]}　本周 {start.isoformat()} 至 {end.isoformat()}　"
-        f"扫描时间 {html.escape(scanned_at)}"
-    )
+    subtitle = ""
     picks = featured(day_items)
     body = f"""
     <section>
@@ -659,7 +650,7 @@ def continuity_table(curr_items: list[dict], prev_items: list[dict]) -> str:
 
 def heat_conclusion(curr_items: list[dict], prev_items: list[dict], complete: bool) -> str:
     if not complete:
-        return "上周还没有完整存档，这里只看已经采到的方向，不判断上周热度是否继续。"
+        return "上周还没有完整存档。"
     prev_top = [name for name, _ in category_counts(prev_items).most_common(3)]
     curr_top = [name for name, _ in category_counts(curr_items).most_common(3)]
     if not prev_top or not curr_top:
@@ -683,17 +674,7 @@ def dashboard_block(curr_items: list[dict], all_items: list[dict], start: date, 
     span_end = min(week_range(*iso_week(start))[1], today)
     construction = sum(1 for item in curr_items if "工程" in (item.get("business") or "") or "工程建设" in (item.get("source_label") or ""))
     procurement = sum(1 for item in curr_items if "采购" in (item.get("business") or "") or "政府采购" in (item.get("source_label") or ""))
-    if complete:
-        compare = (
-            f"上周 {prev_start.isoformat()} 至 {prev_end.isoformat()} 共 {len(prev_items)} 条。"
-            f"本周 {start.isoformat()} 至 {span_end.isoformat()} 已采到 {len(curr_items)} 条。"
-        )
-        if not finished:
-            compare += "本周还没结束，热度看方向占比，不拿未结束的本周条数直接和上周整周比多少。"
-        continuity = continuity_table(curr_items, prev_items)
-    else:
-        compare = "上周还没有完整存档，本周先记已经采到的总量和方向，不编造涨跌。"
-        continuity = ""
+    continuity = continuity_table(curr_items, prev_items) if complete else ""
     conclusion = heat_conclusion(curr_items, prev_items, complete)
     return f"""
     <div class="kpis">
@@ -702,7 +683,6 @@ def dashboard_block(curr_items: list[dict], all_items: list[dict], start: date, 
       <div><b>{procurement}</b><span>政府采购</span></div>
       <div><b>{len(prev_items) if complete else "-"}</b><span>上周</span></div>
     </div>
-    <p>{html.escape(compare)}</p>
     <div class="board-grid">
       <section>
         <h2>当前采集到的需求方向</h2>
@@ -717,7 +697,7 @@ def dashboard_block(curr_items: list[dict], all_items: list[dict], start: date, 
     </div>
     <section>
       <h2>方向热度对照</h2>
-      {continuity or '<p class="note">上周没有完整存档，暂不对比各方向热度。</p>'}
+      {continuity or '<p class="note">上周还没有完整存档。</p>'}
     </section>
     """
 
@@ -727,8 +707,7 @@ def week_board_html(year: int, week: int, items: list[dict], today: date, scanne
     week_items = [item for item in items if start <= item["published_date"] <= end]
     finished = today >= end
     status = "本周总结" if finished else "本周进行中"
-    status_note = "" if finished else f"本周总结将在周日 {end.isoformat()} 发布。"
-    subtitle = f"{year}年第{week}周　{start.isoformat()} 至 {end.isoformat()}　{status}　扫描 {html.escape(scanned_at)}"
+    subtitle = ""
     body = f"""
     <p class="kicker">{status}</p>
     <div class="board-actions">
@@ -740,7 +719,6 @@ def week_board_html(year: int, week: int, items: list[dict], today: date, scanne
       <h2>各地区需求个数</h2>
       {stats_block(week_items, "../../assets/china.json")}
     </section>
-    {f'<p class="note">{html.escape(status_note)}</p>' if status_note else ""}
     """
     return page(f"{year}年第{week}周数据看板", subtitle, body, "../../index.html", layout="board", with_map=True)
 
