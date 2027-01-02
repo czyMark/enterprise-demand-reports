@@ -15,9 +15,9 @@
     nav a, .ghost, .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 999px; text-decoration: none; font: inherit; cursor: pointer; }
     nav a, .ghost { color: var(--teal); background: #fff; border: 1px solid var(--line); }
     .primary { color: #fff; background: var(--teal); border: 1px solid var(--teal); }
-    main { max-width: 1120px; margin: 0 auto; padding: 22px 20px 40px; }
+    main { max-width: none; margin: 0; padding: 18px 24px 32px; }
     body.board { min-height: 100vh; }
-    body.board main { max-width: none; min-height: calc(100vh - 92px); padding: 20px 28px 28px; }
+    body.board main { max-width: none; min-height: calc(100vh - 92px); padding: 18px 24px 28px; }
     body.board:fullscreen, body.board:-webkit-full-screen { background: var(--paper); overflow: auto; }
     section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; }
     h2 { margin: 0 0 14px; font-size: 20px; }
@@ -39,7 +39,7 @@
     .region-tags { display: grid; gap: 10px; }
     .china-map-block { display: grid; gap: 10px; }
     .china-map-wrap { position: relative; }
-    .china-map { width: 100%; height: 560px; background: #f7f4ef; border-radius: 16px; }
+    .china-map { width: 100%; height: min(78vh, 860px); min-height: 680px; background: #f7f4ef; border-radius: 16px; }
     .map-zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 6px; z-index: 2; }
     .map-zoom button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--teal); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
     .map-status { margin: 0; color: var(--muted); font-size: 13px; }
@@ -50,13 +50,23 @@
     button.pick b { font-size: 32px; line-height: 1; }
     button.pick:hover { border-color: var(--teal-2); }
     button.pick.on { background: var(--teal); border-color: var(--teal); color: #fff; }
-    .entry[hidden] { display: none; }
+    .entry[hidden] { display: none !important; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
     th:nth-child(1), td:nth-child(1) { width: 54%; }
     th:nth-child(2), td:nth-child(2) { width: 14%; }
     th:nth-child(3), td:nth-child(3) { width: 22%; }
     th:nth-child(4), td:nth-child(4) { width: 10%; }
+    table.notice-list { width: 100%; }
+    table.notice-list th:nth-child(1), table.notice-list td.title-cell { width: 46%; }
+    table.notice-list th:nth-child(2), table.notice-list tr.entry:not(.work-row) td:nth-child(2) { width: 12%; }
+    table.notice-list th:nth-child(3), table.notice-list tr.entry:not(.work-row) td:nth-child(3) { width: 32%; }
+    table.notice-list th:nth-child(4), table.notice-list tr.entry:not(.work-row) td:nth-child(4) { width: 10%; white-space: nowrap; }
+    table.notice-list a { color: var(--teal); text-decoration: none; }
+    table.notice-list a:hover { text-decoration: underline; }
+    table.notice-list tr.entry td { border-bottom: 0; padding-bottom: 4px; }
+    table.notice-list tr.work-row td { width: 100%; padding-top: 0; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    table.notice-list tr.work-row .work { width: 100%; margin: 0; }
     table.history th:nth-child(1), table.history td:nth-child(1) { width: 24%; }
     table.history th:nth-child(2), table.history td:nth-child(2) { width: 36%; }
     table.history th:nth-child(3), table.history td:nth-child(3) { width: 16%; }
@@ -81,9 +91,20 @@
       .kpis, .board-grid, .rank { grid-template-columns: 1fr 1fr; }
       .cloud { min-height: 420px; }
     }
+    @media (max-width: 860px) {
+      table.notice-list, table.notice-list thead, table.notice-list tbody, table.notice-list tr, table.notice-list td { display: block; width: 100%; }
+      table.notice-list thead { display: none; }
+      table.notice-list tr.entry:not(.work-row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; padding-top: 12px; align-items: start; }
+      table.notice-list tr.entry:not(.work-row) td, table.notice-list tr.entry:not(.work-row) td:nth-child(2), table.notice-list tr.entry:not(.work-row) td:nth-child(3), table.notice-list tr.entry:not(.work-row) td:nth-child(4), table.notice-list td.title-cell { width: auto; padding: 0; border: 0; }
+      table.notice-list td.title-cell { grid-column: 1 / -1; width: 100%; }
+      table.notice-list tr.entry:not(.work-row) td:nth-child(2), table.notice-list tr.entry:not(.work-row) td:nth-child(4) { white-space: nowrap; word-break: keep-all; }
+      table.notice-list tr.entry:not(.work-row) td:nth-child(3) { word-break: normal; }
+      table.notice-list tr.entry:not(.work-row) td:nth-child(4) { text-align: right; }
+      table.notice-list tr.work-row td { padding: 6px 0 12px; }
+    }
     @media (max-width: 560px) {
       .kpis, .board-grid, .rank { grid-template-columns: 1fr; }
-      .china-map { height: 380px; }
+      .china-map { height: 460px; min-height: 460px; }
     }
     </style>
 </head>
@@ -99,6 +120,6 @@
     </nav>
   </header>
   <main data-page="daily" data-date="2026-12-30" data-daily="../../data/daily/2026-12-30.json" data-prev-daily="../../data/daily/2026-12-29.json" data-parts="../../data/daily/2026-12-30/" data-geo="../../assets/china.json" data-assets="../../assets/"></main>
-  <script src="../../assets/demand-board.js?v=20270102b"></script>
+  <script src="../../assets/demand-board.js?v=20270102d"></script>
 </body>
 </html>

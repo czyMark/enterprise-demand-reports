@@ -668,22 +668,25 @@
   }
 
   function rowHtml(item) {
+    var region = esc(item.region || "");
     return (
       '<tr class="entry" data-region="' +
-      esc(item.region || "") +
-      '"><td><a href="' +
+      region +
+      '"><td class="title-cell"><a href="' +
       esc(item.url || "#") +
       '" target="_blank" rel="noreferrer">' +
       esc(item.title || "") +
-      '</a><p class="work">' +
-      esc(workText(item)) +
-      "</p></td><td>" +
-      esc(item.region || "") +
+      "</a></td><td>" +
+      region +
       "</td><td>" +
       tagHtml(item.tags) +
       "</td><td>" +
       esc(item.published_at || "") +
-      "</td></tr>"
+      '</td></tr><tr class="entry work-row" data-region="' +
+      region +
+      '"><td colspan="4"><p class="work">' +
+      esc(workText(item)) +
+      "</p></td></tr>"
     );
   }
 
@@ -967,7 +970,7 @@
     first.src = assets + "echarts.min.js";
     first.onload = function () {
       var second = document.createElement("script");
-      second.src = assets + "china-map.js?v=20270101h";
+      second.src = assets + "china-map.js?v=20270102c";
       document.body.appendChild(second);
     };
     document.body.appendChild(first);
@@ -1225,7 +1228,7 @@
       mapBlockFromCounts(stats.regions || {}, stats.total || 0, false) +
       filterPanelFromCounts(stats.total || 0, stats.regions || {}, stats.tags || [], false) +
       "</section>" +
-      '<section data-list><h2>本周条目</h2><table><thead><tr><th>标题与采购或工作内容</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
+      '<section data-list><h2>本周条目</h2><table class="notice-list"><thead><tr><th>标题</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
     listState.box = main.querySelector("[data-list]");
     listState.body = main.querySelector("tbody");
     listState.sentinel = main.querySelector(".lazy-sentinel");
@@ -1267,7 +1270,7 @@
       filterPanelFromCounts(stats.total || 0, stats.regions || {}, scopeStats.tags, true) +
       "</section>" +
       '<section data-list data-featured><h2>今日值得看的需求</h2></section>' +
-      '<section data-list><h2>今日全部条目</h2><table><thead><tr><th>标题与采购或工作内容</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
+      '<section data-list><h2>今日全部条目</h2><table class="notice-list"><thead><tr><th>标题</th><th>地区</th><th>标签</th><th>日期</th></tr></thead><tbody></tbody></table><div class="lazy-sentinel"></div></section>';
     listState.box = main.querySelectorAll("[data-list]")[1];
     listState.body = main.querySelector("tbody");
     listState.sentinel = main.querySelector(".lazy-sentinel");
